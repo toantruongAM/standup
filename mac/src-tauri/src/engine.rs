@@ -20,12 +20,14 @@ pub struct Config {
     pub long_every_seconds: i64,
     pub long_break_seconds: i64,
     pub snooze_seconds: i64,
+    /// Snoozing a long break.
+    pub long_snooze_seconds: i64,
     pub max_snoozes: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { work_seconds: 3600, break_seconds: 60, long_every_seconds: 10_800, long_break_seconds: 600, snooze_seconds: 120, max_snoozes: 2 }
+        Config { work_seconds: 3600, break_seconds: 60, long_every_seconds: 10_800, long_break_seconds: 600, snooze_seconds: 120, long_snooze_seconds: 300, max_snoozes: 2 }
     }
 }
 
@@ -54,6 +56,10 @@ pub struct Engine {
     idle_since: i64,
     /// When the current stretch of work (or snooze) began.
     work_started: i64,
+    user_paused: bool,
+    /// When a pause from the menu bar ends, and the work time that was left when it began.
+    pause_until: i64,
+    pause_left: i64,
     /// Work counted since the last long break.
     worked_ms: i64,
     events: Vec<Event>,
@@ -78,6 +84,9 @@ impl Engine {
             paused_at: 0,
             idle_since: 0,
             work_started: 0,
+            user_paused: false,
+            pause_until: 0,
+            pause_left: 0,
             worked_ms: 0,
             events: Vec::new(),
         }
@@ -103,6 +112,21 @@ impl Engine {
         if self.is_long_break { self.config.long_break_seconds } else { self.config.break_seconds }
     }
 
+    /// How long a snooze of the current (or last) break lasts: long breaks have their own length.
+    pub fn current_snooze_seconds(&self) -> i64 {
+        if self.is_long_break { self.config.long_snooze_seconds } else { self.config.snooze_seconds }
+    }
+
+    /// True while breaks are paused from the menu bar (for a game or a meeting).
+    pub fn is_user_paused(&self) -> bool {
+        self.user_paused
+    }
+
+    /// When a pause from the menu bar ends (Unix ms).
+    pub fn paused_until(&self) -> i64 {
+        self.pause_until
+    }
+
     /// Whether the coming break will be a long one, if work carries on until it.
     /// The app no longer shows it (the tray doesn't count down); the tests still check the rule.
     #[cfg_attr(not(test), allow(dead_code))]
@@ -117,6 +141,10 @@ impl Engine {
     }
 
     pub fn tick(&mut self, now: i64) {
+        if self.user_paused && now >= self.pause_until {
+            self.resume_breaks(now);
+        }
+
         if self.phase != Phase::Paused && now - self.last_tick > SLEEP_GAP_MS {
             let before = self.last_tick;
             self.last_tick = now;
@@ -195,9 +223,9 @@ impl Engine {
         self.snoozes_used += 1;
         self.in_snooze = true;
         self.work_started = now;
-        self.deadline = now + self.config.snooze_seconds * 1000;
+        self.deadline = now + self.current_snooze_seconds() * 1000;
         self.phase = Phase::Working;
-        self.events.push(Event::Snoozed { at: now, seconds: self.config.snooze_seconds });
+        self.events.push(Event::Snoozed { at: now, seconds: self.current_snooze_seconds() });
         true
     }
 
@@ -205,6 +233,43 @@ impl Engine {
         if self.phase == Phase::Working {
             self.begin_break(now);
         }
+    }
+
+    /// Holds off breaks for a while (a game, a meeting). Both work clocks stand still, and carry on
+    /// from where they stopped when the pause ends. Asking again while paused sets a new end time.
+    /// Not possible during a break.
+    pub fn pause_breaks(&mut self, length_ms: i64, now: i64) -> bool {
+        if self.user_paused {
+            self.pause_until = now + length_ms;
+            return true;
+        }
+        if self.phase != Phase::Working {
+            return false;
+        }
+        self.user_paused = true;
+        self.pause_until = now + length_ms;
+        self.pause_left = self.deadline - now;
+        self.paused_at = now;
+        self.paused_break = false;
+        self.phase = Phase::Paused;
+        true
+    }
+
+    /// Ends a pause from the menu bar early (or on time, from tick).
+    pub fn resume_breaks(&mut self, now: i64) {
+        if !self.user_paused {
+            return;
+        }
+        self.user_paused = false;
+        if self.locked || self.suspended || self.presenting {
+            // Still away or presenting: those rules take over from here.
+            self.paused_at = now;
+            return;
+        }
+        self.last_tick = now;
+        self.work_started = now;
+        self.deadline = now + self.pause_left;
+        self.phase = Phase::Working;
     }
 
     pub fn lock(&mut self, now: i64) {
@@ -264,7 +329,7 @@ impl Engine {
     }
 
     fn leave_pause(&mut self, now: i64) {
-        if self.locked || self.suspended || self.presenting || self.phase != Phase::Paused {
+        if self.locked || self.suspended || self.presenting || self.user_paused || self.phase != Phase::Paused {
             return;
         }
         let was_break = self.paused_break;
@@ -505,6 +570,68 @@ mod tests {
         e.set_idle_since(true, t, t - 400_000); // last input was during the break
         assert_eq!(e.deadline, t + 3_000_000);
         assert_eq!(e.worked_ms, 3_000_000);
+    }
+
+    #[test]
+    fn pausing_breaks_holds_both_clocks_and_resumes_where_they_stopped() {
+        let mut e = new_engine();
+        let t = run(&mut e, T0, 1000);
+        assert!(e.pause_breaks(30 * 60_000, t));
+        assert!(e.is_user_paused() && e.phase == Phase::Paused && e.paused_until() == t + 1_800_000);
+        let t = run(&mut e, t, 1790);
+        assert_eq!(e.phase, Phase::Paused, "no break while paused");
+        e.lock(t);
+        e.unlock(t + 5000);
+        assert!(e.is_user_paused(), "locking and unlocking doesn't end the pause");
+        let t = run(&mut e, t, 10);
+        assert_eq!(e.phase, Phase::Working);
+        assert_eq!(e.deadline, t + 2_000_000);
+        assert_eq!(e.worked_ms, 1_000_000, "paused time isn't work");
+    }
+
+    #[test]
+    fn pausing_again_moves_the_end_and_resume_ends_it_early() {
+        let mut e = new_engine();
+        let t = run(&mut e, T0, 600);
+        e.pause_breaks(5 * 60_000, t);
+        e.pause_breaks(2 * 3_600_000, t + 60_000);
+        assert_eq!(e.paused_until(), t + 60_000 + 7_200_000);
+        let t = t + 20 * 60_000;
+        e.tick(t);
+        assert_eq!(e.phase, Phase::Paused);
+        e.resume_breaks(t);
+        assert_eq!(e.phase, Phase::Working);
+        assert_eq!(e.deadline, t + 2_400_000);
+    }
+
+    #[test]
+    fn no_pausing_during_a_break() {
+        let mut e = new_engine();
+        let t = run(&mut e, T0, 3000);
+        assert!(!e.pause_breaks(15 * 60_000, t));
+        assert_eq!(e.phase, Phase::Break);
+    }
+
+    #[test]
+    fn long_breaks_have_their_own_snooze_length() {
+        assert_eq!(Config::default().long_snooze_seconds, 300);
+        let mut e = new_engine();
+        let mut t = T0;
+        while !e.is_long_break {
+            t = run(&mut e, t, 3000);
+            if !e.is_long_break {
+                t = run(&mut e, t, 120);
+            }
+        }
+        assert!(e.snooze(t));
+        assert_eq!(e.deadline, t + 300_000);
+        let t = run(&mut e, t, 300);
+        assert!(e.phase == Phase::Break && e.is_long_break);
+
+        let mut e = new_engine();
+        let t = run(&mut e, T0, 3000);
+        assert!(e.snooze(t));
+        assert_eq!(e.deadline, t + 120_000);
     }
 
     #[test]

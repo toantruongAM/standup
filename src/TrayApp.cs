@@ -32,7 +32,9 @@ namespace StandUp
         readonly Random _random = new Random();
         readonly List<OverlayForm> _overlays = new List<OverlayForm>();
         readonly NotifyIcon _tray;
-        readonly ToolStripMenuItem _breakNow, _settingsItem, _historyItem, _exitItem;
+        readonly ToolStripMenuItem _breakNow, _pauseItem, _resumeItem, _settingsItem, _historyItem, _exitItem;
+        // Pause choices for a game or a meeting, in minutes.
+        static readonly int[] PauseMinutes = { 5, 10, 15, 30, 60, 120 };
         readonly Timer _timer;
 
         InputGuard _guard;
@@ -58,14 +60,23 @@ namespace StandUp
                 Chime.BreakEnd(_engine.IsLongBreak);   // still set while the break that just ended is reported
                 Log.Write("break completed");
             };
-            _engine.Snoozed += at => _history.RecordSnooze(at, _engine.Config.SnoozeSeconds);
+            _engine.Snoozed += at => _history.RecordSnooze(at, _engine.CurrentSnoozeSeconds);
 
             var menu = new ContextMenuStrip();
             _breakNow = new ToolStripMenuItem("", null, delegate { _engine.TakeBreakNow(DateTime.UtcNow); });
+            _pauseItem = new ToolStripMenuItem();
+            foreach (int minutes in PauseMinutes)
+            {
+                int length = minutes;
+                _pauseItem.DropDownItems.Add(new ToolStripMenuItem("", null, delegate { PauseBreaks(length); }) { Tag = length });
+            }
+            _resumeItem = new ToolStripMenuItem("", null, delegate { ResumeBreaks(); }) { Visible = false };
             _settingsItem = new ToolStripMenuItem("", null, delegate { OpenSettings(); });
             _historyItem = new ToolStripMenuItem("", null, delegate { OpenHistory(); });
             _exitItem = new ToolStripMenuItem("", null, delegate { TryExit(); });
             menu.Items.Add(_breakNow);
+            menu.Items.Add(_pauseItem);
+            menu.Items.Add(_resumeItem);
             menu.Items.Add(_settingsItem);
             menu.Items.Add(_historyItem);
             menu.Items.Add(new ToolStripSeparator());
@@ -114,6 +125,15 @@ namespace StandUp
         {
             L10n.Language = _settings.Language;
             _breakNow.Text = L10n.T("tray.takeBreak");
+            _pauseItem.Text = L10n.T("tray.pause");
+            foreach (ToolStripItem choice in _pauseItem.DropDownItems)
+            {
+                int minutes = (int)choice.Tag;
+                choice.Text = minutes < 60 ? L10n.T("tray.pauseMinutes", minutes)
+                    : minutes == 60 ? L10n.T("tray.pauseHour")
+                    : L10n.T("tray.pauseHours", minutes / 60);
+            }
+            _resumeItem.Text = L10n.T("tray.resume");
             _settingsItem.Text = L10n.T("tray.settings");
             _historyItem.Text = L10n.T("tray.history");
             _exitItem.Text = L10n.T("tray.exit");
@@ -250,7 +270,10 @@ namespace StandUp
                     tip = "StandUp: " + L10n.T(_engine.IsLongBreak ? "tray.onLongBreak" : "tray.onBreak");
                     break;
                 case Phase.Paused:
-                    tip = "StandUp: " + L10n.T(_engine.IsPresenting ? "tray.pausedPresenting" : "tray.pausedLocked");
+                    if (_engine.IsUserPaused)
+                        tip = "StandUp: " + L10n.T("tray.pausedUntil", _engine.PausedUntil.ToLocalTime().ToString("t", L10n.Culture));
+                    else
+                        tip = "StandUp: " + L10n.T(_engine.IsPresenting ? "tray.pausedPresenting" : "tray.pausedLocked");
                     break;
                 default:
                     tip = _engine.IsIdle ? "StandUp: " + L10n.T("tray.pausedIdle") : L10n.T("tray.active");
@@ -258,9 +281,26 @@ namespace StandUp
             }
 
             _breakNow.Enabled = _engine.Phase == Phase.Working;
+            // Pausing is for while you work; once paused, you can pick a new length or resume.
+            _pauseItem.Enabled = _engine.Phase == Phase.Working || _engine.IsUserPaused;
+            _resumeItem.Visible = _engine.IsUserPaused;
 
             if (tip.Length > 63) tip = tip.Substring(0, 63);
             if (_tray.Text != tip) _tray.Text = tip;
+        }
+
+        void PauseBreaks(int minutes)
+        {
+            if (_engine.PauseBreaks(TimeSpan.FromMinutes(minutes), DateTime.UtcNow))
+                Log.Write("paused for " + minutes + " min");
+            RefreshTray();
+        }
+
+        void ResumeBreaks()
+        {
+            _engine.ResumeBreaks(DateTime.UtcNow);
+            Log.Write("resumed");
+            RefreshTray();
         }
 
         void OpenSettings()

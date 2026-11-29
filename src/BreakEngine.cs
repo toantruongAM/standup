@@ -11,6 +11,7 @@ namespace StandUp
         public int LongEverySeconds = 10800;
         public int LongBreakSeconds = 600;
         public int SnoozeSeconds = 120;
+        public int LongSnoozeSeconds = 300;   // snoozing a long break
         public int MaxSnoozes = 2;
     }
 
@@ -23,9 +24,11 @@ namespace StandUp
         // A tick arriving this late means the machine slept without telling us.
         static readonly TimeSpan SleepGap = TimeSpan.FromSeconds(20);
 
-        bool _locked, _suspended, _presenting, _pausedBreak, _idle;
+        bool _locked, _suspended, _presenting, _pausedBreak, _idle, _userPaused;
         DateTime _lastTick, _pausedAt, _idleSince, _workStarted;   // _workStarted: when the current stretch of work (or snooze) began
-        TimeSpan _worked;   // work counted since the last long break
+        DateTime _pauseUntil;   // when a pause you asked for ends
+        TimeSpan _worked;       // work counted since the last long break
+        TimeSpan _pauseLeft;    // work time that was left when you paused
 
         public BreakEngine(EngineConfig config) { Config = config; }
 
@@ -42,6 +45,12 @@ namespace StandUp
         public bool IsPresenting { get { return _presenting; } }
         public bool IsIdle { get { return _idle && Phase == Phase.Working; } }
         public int CurrentBreakSeconds { get { return IsLongBreak ? Config.LongBreakSeconds : Config.BreakSeconds; } }
+        /// <summary>How long a snooze of the current (or last) break lasts: long breaks have their own length.</summary>
+        public int CurrentSnoozeSeconds { get { return IsLongBreak ? Config.LongSnoozeSeconds : Config.SnoozeSeconds; } }
+        /// <summary>True while breaks are paused from the tray (for a game or a meeting).</summary>
+        public bool IsUserPaused { get { return _userPaused; } }
+        /// <summary>When a pause from the tray ends (UTC).</summary>
+        public DateTime PausedUntil { get { return _pauseUntil; } }
 
         /// <summary>Whether the coming break will be a long one, if work carries on until it.</summary>
         public bool NextBreakIsLong(DateTime now)
@@ -65,6 +74,8 @@ namespace StandUp
 
         public void Tick(DateTime now)
         {
+            if (_userPaused && now >= _pauseUntil) ResumeBreaks(now);
+
             if (Phase != Phase.Paused && now - _lastTick > SleepGap)
             {
                 DateTime before = _lastTick;
@@ -136,7 +147,7 @@ namespace StandUp
             SnoozesUsed++;
             InSnooze = true;
             _workStarted = now;
-            Deadline = now.AddSeconds(Config.SnoozeSeconds);
+            Deadline = now.AddSeconds(CurrentSnoozeSeconds);
             Phase = Phase.Working;
             Action<DateTime> snoozed = Snoozed;
             if (snoozed != null) snoozed(now);
@@ -147,6 +158,47 @@ namespace StandUp
         public void TakeBreakNow(DateTime now)
         {
             if (Phase == Phase.Working) BeginBreak(now);
+        }
+
+        /// <summary>
+        /// Holds off breaks for a while (a game, a meeting). Both work clocks stand still, and carry on
+        /// from where they stopped when the pause ends. Asking again while paused sets a new end time.
+        /// Not possible during a break.
+        /// </summary>
+        public bool PauseBreaks(TimeSpan length, DateTime now)
+        {
+            if (_userPaused)
+            {
+                _pauseUntil = now + length;
+                return true;
+            }
+            if (Phase != Phase.Working) return false;
+            _userPaused = true;
+            _pauseUntil = now + length;
+            _pauseLeft = Deadline - now;
+            _pausedAt = now;
+            _pausedBreak = false;
+            Phase = Phase.Paused;
+            RaisePhase();
+            return true;
+        }
+
+        /// <summary>Ends a pause from the tray early (or on time, from Tick).</summary>
+        public void ResumeBreaks(DateTime now)
+        {
+            if (!_userPaused) return;
+            _userPaused = false;
+            if (_locked || _suspended || _presenting)
+            {
+                // Still away or presenting: those rules take over from here.
+                _pausedAt = now;
+                return;
+            }
+            _lastTick = now;
+            _workStarted = now;
+            Deadline = now + _pauseLeft;
+            Phase = Phase.Working;
+            RaisePhase();
         }
 
         public void Lock(DateTime now) { _locked = true; EnterPause(now); }
@@ -194,7 +246,7 @@ namespace StandUp
 
         void LeavePause(DateTime now)
         {
-            if (_locked || _suspended || _presenting || Phase != Phase.Paused) return;
+            if (_locked || _suspended || _presenting || _userPaused || Phase != Phase.Paused) return;
 
             bool wasBreak = _pausedBreak;
             _pausedBreak = false;

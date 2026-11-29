@@ -1,6 +1,6 @@
 const byId = (id) => document.getElementById(id);
 const error = byId('error');
-const NUMBERS = ['work', 'rest', 'longEvery', 'longRest', 'snoozeTime'];
+const NUMBERS = ['work', 'rest', 'longEvery', 'longRest', 'snoozeTime', 'longSnooze'];
 
 async function load() {
   await loadStrings();
@@ -10,6 +10,7 @@ async function load() {
   byId('longEvery').value = s.long_every_minutes;
   byId('longRest').value = s.long_break_minutes;
   byId('snoozeTime').value = s.snooze_minutes;
+  byId('longSnooze').value = s.long_snooze_minutes;
   byId('autostart').checked = s.start_with_mac;
 
   // Every change saves at once. The timer takes the new times when this window closes.
@@ -28,6 +29,7 @@ async function save() {
       longEvery: Number(byId('longEvery').value),
       longRest: Number(byId('longRest').value),
       snooze: Number(byId('snoozeTime').value),
+      longSnooze: Number(byId('longSnooze').value),
       autostart: byId('autostart').checked,
     });
     error.textContent = '';

@@ -124,7 +124,7 @@ static class DialogProbe
         NumericUpDown[] numbers = AllControls(settingsForm).OfType<NumericUpDown>().ToArray();
         Control[] marks = AllControls(settingsForm).Where(c => c.GetType().Name == "SavedMark").ToArray();
         Func<Control, bool> lit = m => (bool)m.GetType().GetProperty("IsLit").GetValue(m);
-        Check("every setting has a check mark beside it (" + marks.Length + ")", marks.Length == 6 && numbers.Length == 5);
+        Check("every setting has a check mark beside it (" + marks.Length + ")", marks.Length == 7 && numbers.Length == 6);
         Check("no check marks before anything changes", !marks.Any(m => lit(m)));
         numbers[0].Value = 45;
         Shoot(settingsForm, "autosave-settings.png");
@@ -298,12 +298,29 @@ static class DialogProbe
         // The right-click menu: actions only, no "Next break in" or "Breaks today" lines.
         object tray = New("TrayApp", loaded, New("TestOptions"));
         var icon = (NotifyIcon)tray.GetType().GetField("_tray", Any).GetValue(tray);
-        string[] items = icon.ContextMenuStrip.Items.Cast<ToolStripItem>().Select(i => i is ToolStripSeparator ? "---" : i.Text).ToArray();
-        Console.WriteLine("      tray menu: " + string.Join(" | ", items));
-        Check("tray menu shows no status lines", items.SequenceEqual(new[] { "Take a break now", "Settings...", "History...", "---", "Exit..." }));
+        Func<string[]> menuItems = () => icon.ContextMenuStrip.Items.Cast<ToolStripItem>().Where(i => i.Available).Select(i => i is ToolStripSeparator ? "---" : i.Text).ToArray();
         Call(tray, "RefreshTray");
+        string[] items = menuItems();
+        Console.WriteLine("      tray menu: " + string.Join(" | ", items));
+        Check("tray menu shows no status lines", items.SequenceEqual(new[] { "Take a break now", "Pause breaks", "Settings...", "History...", "---", "Exit..." }));
+        var pauseMenu = icon.ContextMenuStrip.Items.Cast<ToolStripItem>().OfType<ToolStripMenuItem>().First(i => i.Text == "Pause breaks");
+        string[] lengths = pauseMenu.DropDownItems.Cast<ToolStripItem>().Select(i => i.Text).ToArray();
+        Console.WriteLine("      pause choices: " + string.Join(" | ", lengths));
+        Check("pause choices: 5, 10, 15, 30 minutes, 1 and 2 hours", lengths.SequenceEqual(new[] { "5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours" }));
         Console.WriteLine("      hover tip: " + icon.Text);
         Check("hover tip says StandUp is active, with no minutes", icon.Text == "StandUp is active" && !icon.Text.Contains("min"));
+
+        // Pausing from the menu: the tip says until when, and "Resume breaks now" appears.
+        pauseMenu.DropDownItems[3].PerformClick();   // 30 minutes
+        object trayEngine = tray.GetType().GetField("_engine", Any).GetValue(tray);
+        var until = ((DateTime)T("BreakEngine").GetProperty("PausedUntil").GetValue(trayEngine)).ToLocalTime();
+        items = menuItems();
+        Console.WriteLine("      while paused: " + string.Join(" | ", items) + "  /  tip: " + icon.Text);
+        Check("pausing for 30 minutes pauses breaks", (bool)T("BreakEngine").GetProperty("IsUserPaused").GetValue(trayEngine) && Math.Abs((until - DateTime.Now).TotalMinutes - 30) < 1);
+        Check("the tip says until when breaks are paused", icon.Text == "StandUp: Breaks paused until " + until.ToString("t", System.Globalization.CultureInfo.GetCultureInfo("en-US")));
+        Check("\"Resume breaks now\" shows while paused", items.Contains("Resume breaks now"));
+        icon.ContextMenuStrip.Items.Cast<ToolStripItem>().First(i => i.Text == "Resume breaks now").PerformClick();
+        Check("resuming ends the pause and hides \"Resume breaks now\"", !(bool)T("BreakEngine").GetProperty("IsUserPaused").GetValue(trayEngine) && !menuItems().Contains("Resume breaks now") && icon.Text == "StandUp is active");
         Call(tray, "Shutdown");
 
         Check("lock-screen timer code is gone", app.GetType("StandUp.LockScreenTimer") == null && app.GetType("StandUp.LockTimerForm") == null);

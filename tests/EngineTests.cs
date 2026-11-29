@@ -171,6 +171,46 @@ static class EngineTests
         t = Run(e, t, 120);
         Check("being idle doesn't stop a break", done.Count == 1);
 
+        // Pausing breaks from the tray (a game, a meeting)
+        e = New(out done);
+        t = Run(e, T0, 1000);
+        Check("pause for 30 minutes", e.PauseBreaks(TimeSpan.FromMinutes(30), t) && e.Phase == Phase.Paused && e.IsUserPaused && e.PausedUntil == t.AddMinutes(30));
+        t = Run(e, t, 1790);
+        Check("no break while paused, even past the work time", e.Phase == Phase.Paused && done.Count == 0);
+        e.Lock(t);
+        e.Unlock(t.AddSeconds(5));
+        Check("locking and unlocking doesn't end the pause", e.Phase == Phase.Paused && e.IsUserPaused);
+        t = Run(e, t, 10);
+        Check("pause ends on time and work carries on where it stopped", e.Phase == Phase.Working && !e.IsUserPaused && e.Deadline == t.AddSeconds(2000));
+        Check("time paused doesn't count toward a long break", !e.NextBreakIsLong(t) && (TimeSpan)workedField.GetValue(e) == TimeSpan.FromSeconds(1000));
+
+        e = New(out done);
+        t = Run(e, T0, 600);
+        e.PauseBreaks(TimeSpan.FromMinutes(5), t);
+        e.PauseBreaks(TimeSpan.FromHours(2), t.AddMinutes(1));
+        Check("asking again sets a new end time", e.PausedUntil == t.AddMinutes(1).AddHours(2));
+        t = t.AddMinutes(20);
+        e.Tick(t);
+        Check("still paused after 20 minutes of a 2-hour pause", e.Phase == Phase.Paused);
+        e.ResumeBreaks(t);
+        Check("resume early: the work clock carries on", e.Phase == Phase.Working && e.Deadline == t.AddSeconds(2400));
+
+        e = New(out done);
+        t = Run(e, T0, 3000);
+        Check("no pausing during a break", !e.PauseBreaks(TimeSpan.FromMinutes(15), t) && e.Phase == Phase.Break);
+
+        // Long breaks have their own snooze length
+        Check("default long-break snooze is 5 minutes", new EngineConfig().LongSnoozeSeconds == 300);
+        e = New(out done);
+        t = T0;
+        while (!e.IsLongBreak) { t = Run(e, t, 3000); if (!e.IsLongBreak) t = Run(e, t, 120); }
+        Check("snoozing a long break gives 5 minutes", e.Snooze(t) && e.Deadline == t.AddSeconds(300) && e.CurrentSnoozeSeconds == 300);
+        t = Run(e, t, 300);
+        Check("after the long snooze, the long break returns", e.Phase == Phase.Break && e.IsLongBreak);
+        e = New(out done);
+        t = Run(e, T0, 3000);
+        Check("snoozing a short break still gives 2 minutes", e.Snooze(t) && e.Deadline == t.AddSeconds(120));
+
         // Changing settings
         e = New(out done);
         t = Run(e, T0, 1200);

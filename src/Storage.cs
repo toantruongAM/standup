@@ -42,6 +42,7 @@ namespace StandUp
         public decimal LongEveryMinutes = 180;
         public decimal LongBreakMinutes = 10;
         public decimal SnoozeMinutes = 2;
+        public decimal LongSnoozeMinutes = 5;
         public decimal IdleMinutes = 5;
         public string Language = "";
         public bool StartWithWindows = true;
@@ -59,6 +60,7 @@ namespace StandUp
                 LongEverySeconds = (int)(LongEveryMinutes * 60),
                 LongBreakSeconds = (int)(LongBreakMinutes * 60),
                 SnoozeSeconds = (int)(SnoozeMinutes * 60),
+                LongSnoozeSeconds = (int)(LongSnoozeMinutes * 60),
                 MaxSnoozes = MaxSnoozes
             };
         }
@@ -107,6 +109,7 @@ namespace StandUp
                     case "work": settings.WorkMinutes = ParseMinutes(value, settings.WorkMinutes); break;
                     case "break": settings.BreakMinutes = ParseMinutes(value, settings.BreakMinutes); break;
                     case "snooze": settings.SnoozeMinutes = ParseMinutes(value, settings.SnoozeMinutes); break;
+                    case "longSnooze": settings.LongSnoozeMinutes = ParseMinutes(value, settings.LongSnoozeMinutes); break;
                     case "longEvery": settings.LongEveryMinutes = ParseMinutes(value, settings.LongEveryMinutes); break;
                     case "longBreak": settings.LongBreakMinutes = ParseMinutes(value, settings.LongBreakMinutes); break;
                     case "idle": settings.IdleMinutes = ParseMinutes(value, settings.IdleMinutes); break;
@@ -139,6 +142,7 @@ namespace StandUp
                 "work=" + WorkMinutes.ToString(CultureInfo.InvariantCulture),
                 "break=" + BreakMinutes.ToString(CultureInfo.InvariantCulture),
                 "snooze=" + SnoozeMinutes.ToString(CultureInfo.InvariantCulture),
+                "longSnooze=" + LongSnoozeMinutes.ToString(CultureInfo.InvariantCulture),
                 "longEvery=" + LongEveryMinutes.ToString(CultureInfo.InvariantCulture),
                 "longBreak=" + LongBreakMinutes.ToString(CultureInfo.InvariantCulture),
                 "idle=" + IdleMinutes.ToString(CultureInfo.InvariantCulture),

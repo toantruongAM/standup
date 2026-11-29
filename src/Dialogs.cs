@@ -271,7 +271,8 @@ namespace StandUp
             NumericUpDown longEvery = Ui.Minutes(settings.LongEveryMinutes, 1, 480, 0);
             NumericUpDown longLength = Ui.Minutes(settings.LongBreakMinutes, 0.5m, 60, 1);
             NumericUpDown snooze = Ui.Minutes(settings.SnoozeMinutes, 0.5m, 60, 1);
-            _numbers = new[] { shortEvery, shortLength, longEvery, longLength, snooze };
+            NumericUpDown longSnooze = Ui.Minutes(settings.LongSnoozeMinutes, 0.5m, 60, 1);
+            _numbers = new[] { shortEvery, shortLength, longEvery, longLength, snooze, longSnooze };
 
             // Three groups, each with a bold heading and a rule above it, so they're easy to tell apart.
             Group(grid, L10n.T("settings.shortGroup"), false);
@@ -281,7 +282,8 @@ namespace StandUp
             Row(grid, L10n.T("settings.every"), longEvery, () => settings.LongEveryMinutes, v => settings.LongEveryMinutes = v);
             Row(grid, L10n.T("settings.length"), longLength, () => settings.LongBreakMinutes, v => settings.LongBreakMinutes = v);
             Group(grid, L10n.T("settings.snoozeGroup"), true);
-            Row(grid, L10n.T("settings.length"), snooze, () => settings.SnoozeMinutes, v => settings.SnoozeMinutes = v);
+            Row(grid, L10n.T("settings.snoozeShort"), snooze, () => settings.SnoozeMinutes, v => settings.SnoozeMinutes = v);
+            Row(grid, L10n.T("settings.snoozeLong"), longSnooze, () => settings.LongSnoozeMinutes, v => settings.LongSnoozeMinutes = v);
             Group(grid, null, true);
 
             var autostart = new CheckBox { Text = L10n.T("settings.autostartWindows"), AutoSize = true, Checked = settings.StartWithWindows };

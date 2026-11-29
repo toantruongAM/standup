@@ -22,6 +22,8 @@ pub struct Settings {
     pub long_every_minutes: f64,
     pub long_break_minutes: f64,
     pub snooze_minutes: f64,
+    /// Snoozing a long break.
+    pub long_snooze_minutes: f64,
     pub max_snoozes: u32,
     pub idle_minutes: f64,
     pub language: String,
@@ -38,6 +40,7 @@ impl Default for Settings {
             long_every_minutes: 180.0,
             long_break_minutes: 10.0,
             snooze_minutes: 2.0,
+            long_snooze_minutes: 5.0,
             max_snoozes: 2,
             idle_minutes: 5.0,
             language: "en".to_string(),
@@ -64,6 +67,7 @@ impl Settings {
             long_every_seconds: (self.long_every_minutes * 60.0) as i64,
             long_break_seconds: (self.long_break_minutes * 60.0) as i64,
             snooze_seconds: (self.snooze_minutes * 60.0) as i64,
+            long_snooze_seconds: (self.long_snooze_minutes * 60.0) as i64,
             max_snoozes: self.max_snoozes,
         }
     }

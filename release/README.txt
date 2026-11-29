@@ -1,4 +1,4 @@
-StandUp 1.4
+StandUp 1.5
 ===========
 Sitting all day is bad for you. Every hour, StandUp freezes your screen for a
 1-minute walking break and shows you a funny picture (24 of them: babies,
@@ -25,8 +25,8 @@ DURING A BREAK
   the keyboard or mouse doesn't restart the timer.
 - Press Win+L to lock the PC and walk away. The break keeps counting.
 - Need a moment? Look for the small dim "snooze" along the bottom of your main
-  screen. It gives you 2 more minutes, and you get 2 snoozes per break
-  (change the number in Advanced settings).
+  screen. It gives you 2 more minutes (5 for a long break), and you get 2
+  snoozes per break (change the number in Advanced settings).
 
 
 WHEN THE CLOCK STOPS
@@ -38,14 +38,19 @@ WHEN THE CLOCK STOPS
   sharing are NOT detected.
 
 
-SETTINGS (right-click the tray icon; needs your passcode)
-Changes save as soon as you make them; a green check shows each one saved.
-The break timer uses the new times once you close the Settings window.
-Settings            Short and long break times, snooze length, your passcode
+THE TRAY MENU (right-click the tray icon)
+Pause breaks        For a game or a meeting: no breaks for 5, 10, 15 or 30
+                    minutes, or 1 or 2 hours. The work clock waits and
+                    carries on afterwards. "Resume breaks now" ends it early.
+Settings            Short and long break times, snooze lengths, your passcode
+                    (needs your passcode)
 Advanced settings   Time away before the clock pauses, snoozes per break,
                     language, and your own pictures
 History             Charts of your breaks over time
 Exit                Needs your passcode
+
+Settings save as soon as you change them; a green check shows each one saved.
+The break timer uses the new times once you close the Settings window.
 
 
 UNINSTALL
