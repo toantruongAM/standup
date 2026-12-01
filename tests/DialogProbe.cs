@@ -236,6 +236,19 @@ static class DialogProbe
         Check("all 24 pictures are in the pool (saw " + seen.Count + ")", seen.Count == 24);
         Check("the same picture never shows twice in a row", !repeated);
 
+        // Captions are drawn by the app now, in the language in use: save a few to look at.
+        MethodInfo loadPicture = T("PhotoPool").GetMethod("Load", Any);
+        foreach (string[] sample in new[] { new[] { "en", "photo.shared.cat01.png" }, new[] { "es", "photo.es.baby02.png" }, new[] { "vi", "photo.vi.babydog02.png" }, new[] { "vi", "long.jumping-jacks.png" } })
+        {
+            T("L10n").GetProperty("Language", Any).SetValue(null, sample[0]);
+            using (var picture = (Bitmap)loadPicture.Invoke(null, new object[] { sample[1] }))
+            {
+                Check("captioned " + sample[1] + " in " + sample[0] + " is 1200 x 900", picture != null && picture.Width == 1200 && picture.Height == 900);
+                if (picture != null) picture.Save(Path.Combine(outDir, "caption-" + sample[0] + "-" + sample[1].Replace("photo.", "") ), ImageFormat.Png);
+            }
+        }
+        T("L10n").GetProperty("Language", Any).SetValue(null, "en");
+
         // Long breaks: their own six pictures per language, none of them a short-break picture,
         // never the same twice in a row.
         foreach (string lang in new[] { "en", "es", "vi" })
@@ -284,13 +297,22 @@ static class DialogProbe
         Check("a long break is under way", (bool)T("BreakEngine").GetProperty("IsLongBreak").GetValue(engine) && T("BreakEngine").GetProperty("Phase").GetValue(engine).ToString() == "Break");
         var longPhoto = (Bitmap)Call(longPool, "NextLong");
         Action noSnooze = delegate { };
-        var overlay = (Form)Activator.CreateInstance(T("OverlayForm"), Any, null, new object[] { Screen.PrimaryScreen, longPhoto, engine, noSnooze, new Random(1) }, null);
+        var overlay = (Form)Activator.CreateInstance(T("OverlayForm"), Any, null, new object[] { Screen.PrimaryScreen, longPhoto, "fact.1", engine, noSnooze, new Random(1) }, null);
         IntPtr handle = overlay.Handle;
         using (var shot = new Bitmap(overlay.ClientSize.Width, overlay.ClientSize.Height))
         {
             overlay.DrawToBitmap(shot, new Rectangle(Point.Empty, overlay.ClientSize));
             shot.Save(Path.Combine(outDir, "long-break-screen.png"), ImageFormat.Png);
         }
+        // Health sentences under the picture: ten in every language, each short.
+        foreach (string lang in new[] { "en", "es", "vi" })
+        {
+            T("L10n").GetProperty("Language", Any).SetValue(null, lang);
+            MethodInfo text = T("L10n").GetMethod("T", new[] { typeof(string) });
+            string[] facts = Enumerable.Range(1, 10).Select(i => (string)text.Invoke(null, new object[] { "fact." + i })).ToArray();
+            Check("10 short health sentences in " + lang + " (longest " + facts.Max(f => f.Length) + " chars)", facts.All(f => !f.StartsWith("fact.") && f.Length <= 80) && facts.Distinct().Count() == 10);
+        }
+        T("L10n").GetProperty("Language", Any).SetValue(null, "en");
         overlay.Dispose();
         longPhoto.Dispose();
 
@@ -302,11 +324,21 @@ static class DialogProbe
         Call(tray, "RefreshTray");
         string[] items = menuItems();
         Console.WriteLine("      tray menu: " + string.Join(" | ", items));
-        Check("tray menu shows no status lines", items.SequenceEqual(new[] { "Take a break now", "Pause breaks", "Settings...", "History...", "---", "Exit..." }));
+        Check("tray menu: no status lines and no Take a break now", items.SequenceEqual(new[] { "Pause breaks", "Settings...", "History...", "---", "Exit..." }));
         var pauseMenu = icon.ContextMenuStrip.Items.Cast<ToolStripItem>().OfType<ToolStripMenuItem>().First(i => i.Text == "Pause breaks");
         string[] lengths = pauseMenu.DropDownItems.Cast<ToolStripItem>().Select(i => i.Text).ToArray();
         Console.WriteLine("      pause choices: " + string.Join(" | ", lengths));
-        Check("pause choices: 5, 10, 15, 30 minutes, 1 and 2 hours", lengths.SequenceEqual(new[] { "5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours" }));
+        Check("pause choices: 5, 10, 15, 30 minutes, 1 hour, Custom", lengths.SequenceEqual(new[] { "5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "Custom..." }));
+
+        // Custom pause: the box starts from the length used last time, which is saved with the settings.
+        var pauseForm = (Form)New("PauseForm", 75);
+        Shoot(pauseForm, "dialog-pause-custom.png");
+        Check("Custom pause box starts from the given length", (int)pauseForm.GetType().GetProperty("Minutes").GetValue(pauseForm) == 75);
+        pauseForm.Dispose();
+        Check("custom pause length defaults to 45 minutes", (int)T("AppSettings").GetField("CustomPauseMinutes").GetValue(New("AppSettings")) == 45);
+        T("AppSettings").GetField("CustomPauseMinutes").SetValue(loaded, 75);
+        Call(loaded, "Save");
+        Check("the last custom pause length is remembered", (int)T("AppSettings").GetField("CustomPauseMinutes").GetValue(CallStatic("AppSettings", "Load")) == 75);
         Console.WriteLine("      hover tip: " + icon.Text);
         Check("hover tip says StandUp is active, with no minutes", icon.Text == "StandUp is active" && !icon.Text.Contains("min"));
 

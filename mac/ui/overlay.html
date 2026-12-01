@@ -7,7 +7,16 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #101418; color: #f2f4f7; cursor: default; -webkit-user-select: none; user-select: none; font-family: -apple-system, "Segoe UI", sans-serif; }
   main { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   h1 { font-size: 5vh; font-weight: 600; margin: 2.5vh 0 1.5vh; text-align: center; }
-  img { flex: 0 1 61vh; min-height: 0; max-width: 80vw; object-fit: contain; }
+  /* The picture: a built-in one gets its caption strip drawn under it (sized in overlay.js);
+     your own pictures show as they are. */
+  figure { margin: 0; display: flex; flex-direction: column; align-items: stretch; }
+  figure img { display: block; width: 100%; }
+  figure.plain img { width: auto; max-width: 80vw; max-height: 55vh; object-fit: contain; }
+  figcaption { background: #fffdf6; color: #2b2320; border-top: solid #2b2320; display: flex; flex-direction: column; justify-content: center;
+               font-family: "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive; font-weight: 700; text-align: center; line-height: 1.2; }
+  figcaption div { white-space: nowrap; align-self: center; }   /* as wide as its text, so it can be measured */
+  figure.plain figcaption { display: none; }
+  #fact { font-size: max(15px, 2.3vh); max-width: 80vw; text-align: center; margin: 1.5vh 0 0; }
   #clock { font-size: 11.5vh; font-weight: 600; color: #ffc857; line-height: 1.15; font-variant-numeric: tabular-nums; }
   #status, #hint { font-size: max(13px, 1.75vh); color: #8e98a4; text-align: center; }
   #status { margin-top: .5vh; }
@@ -16,13 +25,14 @@
   #snooze { position: fixed; bottom: 1.2vh; background: none; border: none; padding: 2px 4px; color: #525c68; font: inherit; font-size: max(12px, 1.3vh); cursor: pointer; }
   #snooze:hover { color: #bec6d0; }
   body.secondary #clock { font-size: 24vh; }
-  body.secondary img, body.secondary #hint, body.secondary #snooze { display: none; }
+  body.secondary figure, body.secondary #fact, body.secondary #hint, body.secondary #snooze { display: none; }
 </style>
 </head>
 <body>
 <main>
   <h1 id="headline">&nbsp;</h1>
-  <img id="photo" alt="">
+  <figure id="picture"><img id="photo" alt=""><figcaption id="caption"></figcaption></figure>
+  <div id="fact"></div>
   <div id="clock">&nbsp;</div>
   <div id="status" data-i18n="overlay.status"></div>
   <div id="hint" data-i18n="overlay.hintMac"></div>

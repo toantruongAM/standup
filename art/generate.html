@@ -80,14 +80,6 @@ const limb = (d, c, w = 46) => `<path d="${d}" fill="none" stroke="${INK}" strok
 const floor = (top, bottom, y = 640) => `<rect width="1200" height="${y}" fill="${top}"/><rect y="${y}" width="1200" height="${900-y}" fill="${bottom}"/>`;
 const lines = (list, w = 8, c = INK) => list.map(l => `<path d="${l}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`).join('');
 
-function caption(text) {
-  const rows = text.split('|');
-  const size = rows.length > 1 ? 50 : 66;
-  const y = rows.length > 1 ? 810 : 846;
-  return `<rect y="744" width="1200" height="156" fill="#fffdf6"/><rect y="740" width="1200" height="8" fill="${INK}"/>` +
-    rows.map((r, i) => `<text x="600" y="${y + i * 62}" text-anchor="middle" font-family="Segoe Print, Comic Sans MS, sans-serif" font-weight="700" font-size="${size}" fill="${INK}" data-fit="1140">${r}</text>`).join('');
-}
-
 const SKIN = '#f8d0ac';
 const scenes = [
   // 1. Dog fused to an office chair
@@ -401,117 +393,31 @@ const STILL = [6, 6, 3, 3, 0, 0];
 
 function dogHeadAt(x, y, s, eye) { return at(x, y, s, dogHead({ fur: FUR, ear: EAR, eye, mouth: 'tongue' })); }
 
-// Words inside the pictures, then the captions, per language. '|' splits a caption over two lines.
+// Words drawn inside a few of the pictures, per language. (Captions are in i18n/strings.json.)
 const WORDS = {
   en: { steps: 'MY STEPS', butt: 'BUTT ACTIVITY', review1: 'needs to', review2: 'walk more', outside: 'OUTSIDE', mug1: "WORLD'S", mug2: 'BEST SITTER', office: 'OFFICE' },
   es: { steps: 'MIS PASOS', butt: 'ACTIVIDAD DEL TRASERO', review1: 'necesita', review2: 'caminar más', outside: 'AFUERA', mug1: 'CAMPEÓN', mug2: 'DE LA SILLA', office: 'OFICINA' },
   vi: { steps: 'SỐ BƯỚC CHÂN', butt: 'HOẠT ĐỘNG CỦA MÔNG', review1: 'cần đi bộ', review2: 'nhiều hơn', outside: 'RA NGOÀI', mug1: 'VUA', mug2: 'NGỒI LÌ', office: 'VĂN PHÒNG' }
 };
 
-const CAPTIONS = {
-  en: [
-    'This is you. Please get up.',
-    'I have been watching you sit.',
-    'I even brought the leash.',
-    'Stretch like you mean it.',
-    'ON YOUR FEET, SOLDIER!',
-    'Follow this butt.',
-    'I learned to walk last week.|What is your excuse?',
-    'Your performance review is in.',
-    'Do you even walk, bro?',
-    'I am crawling and still|out-moving you.',
-    'Yee-haw! Walk break!',
-    'We held a meeting.|You are walking.',
-    'The keyboard is mine now.|Go take a walk.',
-    'Get up, or the mug|gets it.',
-    'Sitting all day is my job.|What is your excuse?',
-    'Do the big stretch.|Like this.',
-    'I nap 16 hours a day.|You are not a cat. Move.',
-    'We are both judging you.|Go walk.',
-    'Coach says:|one more lap!',
-    'I took my first steps today.|Your turn.',
-    'Ball. Outside. Now.',
-    'Downward dog.|Your turn.',
-    'Even running in circles|beats sitting still.',
-    'My legs are this short,|and I still walk.'
-  ],
-  es: [
-    'Este eres tú. Levántate, por favor.',
-    'Llevo un buen rato viéndote sentado.',
-    'Hasta te traje la correa.',
-    'Estírate con ganas.',
-    '¡DE PIE, SOLDADO!',
-    'Sigue a este trasero.',
-    'Aprendí a caminar la semana pasada.|¿Cuál es tu excusa?',
-    'Ya llegó tu evaluación.',
-    '¿Y tú caminas o qué, bro?',
-    'Voy gateando y aun así|me muevo más que tú.',
-    '¡Yija! ¡A caminar!',
-    'Hicimos una reunión.|Te toca caminar.',
-    'Ahora el teclado es mío.|Ve a dar un paseo.',
-    'Levántate, o la taza|se cae.',
-    'Mi trabajo es estar sentado.|¿Cuál es tu excusa?',
-    'Haz el gran estiramiento.|Así.',
-    'Duermo 16 horas al día.|Tú no eres un gato. Muévete.',
-    'Los dos te estamos juzgando.|Ve a caminar.',
-    'Dice el entrenador:|¡una vuelta más!',
-    'Hoy di mis primeros pasos.|Te toca.',
-    'Pelota. Afuera. Ya.',
-    'Perro boca abajo.|Te toca.',
-    'Hasta correr en círculos|es mejor que estar sentado.',
-    'Tengo las patas así de cortas|y aun así camino.'
-  ],
-  vi: [
-    'Đây là bạn đó. Đứng dậy đi nào.',
-    'Tui thấy bạn ngồi lâu lắm rồi.',
-    'Tui mang sẵn dây dắt rồi đây.',
-    'Vươn vai cho thật đã nào.',
-    'ĐỨNG DẬY, CHIẾN SĨ!',
-    'Đi theo cái mông này.',
-    'Tuần trước tui mới biết đi.|Còn bạn thì sao?',
-    'Kết quả đánh giá của bạn đây.',
-    'Đi bộ nổi không đó, bạn ơi?',
-    'Tui còn đang bò mà|vẫn năng động hơn bạn.',
-    'Yee-haw! Đi dạo thôi!',
-    'Bọn tui đã họp xong.|Bạn phải đi bộ.',
-    'Giờ bàn phím là của tui.|Đi dạo đi.',
-    'Đứng dậy đi, không thì|cái ly rớt đó.',
-    'Ngồi cả ngày là việc của tui.|Còn bạn lý do gì?',
-    'Vươn vai thật dài.|Như vầy nè.',
-    'Tui ngủ 16 tiếng mỗi ngày.|Bạn đâu phải mèo. Đi đi.',
-    'Hai đứa tui đang phán xét bạn.|Đi bộ đi.',
-    'Huấn luyện viên nói:|thêm một vòng nữa!',
-    'Hôm nay tui mới tập đi.|Tới lượt bạn.',
-    'Bóng. Ra ngoài. Ngay.',
-    'Tư thế chó úp mặt.|Tới lượt bạn.',
-    'Chạy vòng vòng thôi|cũng hơn ngồi im.',
-    'Chân tui ngắn vầy nè|mà tui vẫn đi bộ.'
-  ]
-};
 
-const LONG_CAPTIONS = {
-  en: ['Jumping jacks! Ten more,|then walk it off.', 'Push-ups with me.|You can do one.', 'Reach up high.|Now lean to each side.', 'Jog in place with me.|Knees up!',
-       'Lift with me.|Then go for a walk.', 'Ten squats with me.|Then a quick walk.'],
-  es: ['¡Saltos de tijera! Diez más|y luego a caminar.', 'Flexiones conmigo.|Tú puedes con una.', 'Estírate hacia arriba.|Ahora inclínate a cada lado.', 'Trota en el sitio conmigo.|¡Rodillas arriba!',
-       'Levanta pesas conmigo.|Luego sal a caminar.', 'Diez sentadillas conmigo.|Luego una caminata.'],
-  vi: ['Nhảy dang tay chân! Thêm mười cái|rồi đi bộ nào.', 'Hít đất cùng tui.|Một cái thôi cũng được.', 'Vươn tay lên cao.|Giờ nghiêng sang hai bên.', 'Chạy bộ tại chỗ với tui.|Nâng gối lên!',
-       'Nâng tạ cùng tui.|Rồi đi dạo nhé.', 'Mười cái squat với tui.|Rồi đi dạo một chút.']
-};
 
-// Open with #3 or #3-es (scene number, then language), or #L2-es for long-break picture 2.
+// Open with #3 or #3-es (scene number, then language), or #L2 for long-break picture 2.
+// Pictures have no caption: the app draws it below, in the chosen language (i18n/strings.json,
+// caption.<name>). The language only matters for the few scenes with words in them.
 const [sceneText, langText, frameText] = location.hash.slice(1).split('-');
-const lang = CAPTIONS[langText] ? langText : 'en';
+const lang = WORDS[langText] ? langText : 'en';
 const W = WORDS[lang];
 let art;
 if (sceneText && sceneText[0] === 'L') {
   const n = Math.max(1, Math.min(longScenes.length, parseInt(sceneText.slice(1), 10) || 1));
   const frame = frameText === undefined ? STILL[n - 1] : Math.max(0, Math.min(FRAMES - 1, parseInt(frameText, 10) || 0));
-  art = longScenes[n - 1](frame) + caption(LONG_CAPTIONS[lang][n - 1]);
+  art = longScenes[n - 1](frame);
 } else {
   const n = Math.max(1, Math.min(scenes.length, parseInt(sceneText, 10) || 1));
-  art = scenes[n - 1]() + caption(CAPTIONS[lang][n - 1]);
+  art = scenes[n - 1]();
 }
-document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">${art}</svg>`;
+document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740">${art}</svg>`;
 
 // Longer translations shrink to fit their space.
 document.querySelectorAll('[data-fit]').forEach((el) => {

@@ -155,11 +155,6 @@ namespace StandUp
             return true;
         }
 
-        public void TakeBreakNow(DateTime now)
-        {
-            if (Phase == Phase.Working) BeginBreak(now);
-        }
-
         /// <summary>
         /// Holds off breaks for a while (a game, a meeting). Both work clocks stand still, and carry on
         /// from where they stopped when the pause ends. Asking again while paused sets a new end time.

@@ -4,6 +4,7 @@ use crate::engine::Config;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use chrono::{Local, TimeZone};
 use pbkdf2::pbkdf2_hmac;
+use rand::seq::SliceRandom;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
@@ -26,6 +27,8 @@ pub struct Settings {
     pub long_snooze_minutes: f64,
     pub max_snoozes: u32,
     pub idle_minutes: f64,
+    /// Last length typed into Pause breaks > Custom...
+    pub custom_pause_minutes: i64,
     pub language: String,
     pub start_with_mac: bool,
     pub passcode_salt: String,
@@ -43,6 +46,7 @@ impl Default for Settings {
             long_snooze_minutes: 5.0,
             max_snoozes: 2,
             idle_minutes: 5.0,
+            custom_pause_minutes: 45,
             language: "en".to_string(),
             start_with_mac: true,
             passcode_salt: String::new(),
@@ -156,47 +160,109 @@ impl History {
     }
 }
 
-/// The built-in pictures have their captions drawn in each language.
-macro_rules! pictures {
+/// Built-in pictures are 1200 x 740 with no caption: the break page draws the caption under
+/// them, in the chosen language (caption.<name> in strings.json).
+macro_rules! art {
+    ($path:expr) => {
+        include_bytes!(concat!("../../../art/", $path)) as &[u8]
+    };
+}
+
+/// Short-break pictures with no words in them: one copy for every language.
+const SHARED: [(&str, &[u8]); 19] = [
+    ("dog02", art!("photos/shared/dog02.png")),
+    ("dog03", art!("photos/shared/dog03.png")),
+    ("dog04", art!("photos/shared/dog04.png")),
+    ("dog05", art!("photos/shared/dog05.png")),
+    ("dog06", art!("photos/shared/dog06.png")),
+    ("baby01", art!("photos/shared/baby01.png")),
+    ("baby03", art!("photos/shared/baby03.png")),
+    ("baby04", art!("photos/shared/baby04.png")),
+    ("babydog01", art!("photos/shared/babydog01.png")),
+    ("cat01", art!("photos/shared/cat01.png")),
+    ("cat04", art!("photos/shared/cat04.png")),
+    ("cat05", art!("photos/shared/cat05.png")),
+    ("babycat01", art!("photos/shared/babycat01.png")),
+    ("baby05", art!("photos/shared/baby05.png")),
+    ("baby06", art!("photos/shared/baby06.png")),
+    ("dog07", art!("photos/shared/dog07.png")),
+    ("dog08", art!("photos/shared/dog08.png")),
+    ("hamster01", art!("photos/shared/hamster01.png")),
+    ("penguin01", art!("photos/shared/penguin01.png")),
+];
+
+/// The few short-break pictures with words drawn in them (a sign, a mug, a box), per language.
+macro_rules! with_words {
     ($lang:literal) => {
         [
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog01.png")) as &[u8],
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog02.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog03.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog04.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog05.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog06.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/baby01.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/baby02.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/baby03.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/baby04.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/babydog01.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/babydog02.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/cat01.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/cat02.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/cat03.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/cat04.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/cat05.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/babycat01.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/baby05.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/baby06.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog07.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/dog08.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/hamster01.png")),
-            include_bytes!(concat!("../../../art/photos/", $lang, "/penguin01.png")),
+            ("dog01", art!(concat!("photos/", $lang, "/dog01.png"))),
+            ("baby02", art!(concat!("photos/", $lang, "/baby02.png"))),
+            ("babydog02", art!(concat!("photos/", $lang, "/babydog02.png"))),
+            ("cat02", art!(concat!("photos/", $lang, "/cat02.png"))),
+            ("cat03", art!(concat!("photos/", $lang, "/cat03.png"))),
         ]
     };
 }
 
-const PICTURES: usize = 24;
-const BUILT_IN: [[&[u8]; PICTURES]; 3] = [pictures!("en"), pictures!("es"), pictures!("vi")];
+const WITH_WORDS: [[(&str, &[u8]); 5]; 3] = [with_words!("en"), with_words!("es"), with_words!("vi")];
 
-fn built_in_for(language: &str) -> &'static [&'static [u8]; PICTURES] {
-    match language {
-        "es" => &BUILT_IN[1],
-        "vi" => &BUILT_IN[2],
-        _ => &BUILT_IN[0],
+/// Long breaks have their own pictures of a dog exercising.
+const LONG_PICTURES: [(&str, &[u8]); 6] = [
+    ("jumping-jacks", art!("long/jumping-jacks.png")),
+    ("push-ups", art!("long/push-ups.png")),
+    ("side-stretch", art!("long/side-stretch.png")),
+    ("jogging", art!("long/jogging.png")),
+    ("barbell", art!("long/barbell.png")),
+    ("squats", art!("long/squats.png")),
+];
+
+/// The built-in short-break pictures for a language: the shared ones and that language's own.
+fn built_in_for(language: &str) -> Vec<(&'static str, &'static [u8])> {
+    let own = match language {
+        "es" => &WITH_WORDS[1],
+        "vi" => &WITH_WORDS[2],
+        _ => &WITH_WORDS[0],
+    };
+    SHARED.iter().chain(own.iter()).copied().collect()
+}
+
+/// How many short health sentences there are (fact.1 to fact.N in strings.json).
+pub const FACTS: u32 = 10;
+
+/// Deals the health sentences shown under the break picture like a shuffled deck: every one shows
+/// once, in random order, before any repeats, and the same one never shows twice in a row.
+#[derive(Default)]
+pub struct FactDeck {
+    left: Vec<u32>,
+    last: u32,
+}
+
+impl FactDeck {
+    /// The next sentence's key, such as "fact.7".
+    pub fn next_key(&mut self) -> String {
+        if self.left.is_empty() {
+            let mut deck: Vec<u32> = (1..=FACTS).collect();
+            deck.shuffle(&mut rand::thread_rng());
+            if deck[0] == self.last {
+                // The new deck would start with the one just shown: move it to the bottom.
+                let first = deck.remove(0);
+                deck.push(first);
+            }
+            self.left = deck;
+        }
+        self.last = self.left.remove(0);
+        format!("fact.{}", self.last)
     }
+}
+
+/// A picture for the break page: a data URL, and the caption to draw under it (built-ins only).
+pub struct Picture {
+    pub url: String,
+    pub caption_key: Option<String>,
+}
+
+fn built_in_picture(name: &str, bytes: &[u8]) -> Picture {
+    Picture { url: format!("data:image/png;base64,{}", STANDARD.encode(bytes)), caption_key: Some(format!("caption.{name}")) }
 }
 
 const EXTENSIONS: [(&str, &str); 7] = [
@@ -215,22 +281,6 @@ fn mime_for(path: &Path) -> Option<&'static str> {
 }
 
 /// Built-in pictures plus anything the user adds.
-/// Long breaks have their own pictures of a dog exercising, with captions in each language.
-macro_rules! long_pictures {
-    ($lang:literal) => {
-        [
-            include_bytes!(concat!("../../../art/long/", $lang, "/jumping-jacks.png")) as &[u8],
-            include_bytes!(concat!("../../../art/long/", $lang, "/push-ups.png")),
-            include_bytes!(concat!("../../../art/long/", $lang, "/side-stretch.png")),
-            include_bytes!(concat!("../../../art/long/", $lang, "/jogging.png")),
-            include_bytes!(concat!("../../../art/long/", $lang, "/barbell.png")),
-            include_bytes!(concat!("../../../art/long/", $lang, "/squats.png")),
-        ]
-    };
-}
-
-const LONG_PICTURES: usize = 6;
-const LONG_BUILT_IN: [[&[u8]; LONG_PICTURES]; 3] = [long_pictures!("en"), long_pictures!("es"), long_pictures!("vi")];
 
 pub struct PhotoPool {
     dir: PathBuf,
@@ -245,18 +295,14 @@ impl PhotoPool {
     }
 
     /// A dog exercising, for a long break, from their own set; never the same one twice in a row.
-    pub fn next_long(&mut self, language: &str) -> String {
-        let set = match language {
-            "es" => &LONG_BUILT_IN[1],
-            "vi" => &LONG_BUILT_IN[2],
-            _ => &LONG_BUILT_IN[0],
-        };
-        let mut pick = (random_u32() as usize) % set.len();
+    pub fn next_long(&mut self) -> Picture {
+        let mut pick = (random_u32() as usize) % LONG_PICTURES.len();
         if Some(pick) == self.last_long {
-            pick = (pick + 1) % set.len();
+            pick = (pick + 1) % LONG_PICTURES.len();
         }
         self.last_long = Some(pick);
-        format!("data:image/png;base64,{}", STANDARD.encode(set[pick]))
+        let (name, bytes) = LONG_PICTURES[pick];
+        built_in_picture(name, bytes)
     }
 
     pub fn dir(&self) -> &Path {
@@ -264,7 +310,7 @@ impl PhotoPool {
     }
 
     pub fn built_in_count(&self) -> usize {
-        BUILT_IN[0].len()
+        SHARED.len() + WITH_WORDS[0].len()
     }
 
     pub fn user_files(&self) -> Vec<PathBuf> {
@@ -275,8 +321,8 @@ impl PhotoPool {
         files
     }
 
-    /// Returns a picture as a data URL, never the same one twice in a row.
-    pub fn next(&mut self, language: &str) -> Option<String> {
+    /// Returns a picture for a short break, never the same one twice in a row.
+    pub fn next(&mut self, language: &str) -> Option<Picture> {
         let built_in = built_in_for(language);
         let files = self.user_files();
         let total = built_in.len() + files.len();
@@ -287,11 +333,13 @@ impl PhotoPool {
         self.last = Some(pick);
 
         if pick < built_in.len() {
-            return Some(format!("data:image/png;base64,{}", STANDARD.encode(built_in[pick])));
+            let (name, bytes) = built_in[pick];
+            return Some(built_in_picture(name, bytes));
         }
+        // Your own pictures show as they are, with no caption.
         let path = &files[pick - built_in.len()];
         let bytes = fs::read(path).ok()?;
-        Some(format!("data:{};base64,{}", mime_for(path)?, STANDARD.encode(bytes)))
+        Some(Picture { url: format!("data:{};base64,{}", mime_for(path)?, STANDARD.encode(bytes)), caption_key: None })
     }
 
     pub fn add(&self, name: &str, base64_data: &str) -> Result<(), String> {
@@ -356,30 +404,48 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("standup-pool-{}", std::process::id()));
         let mut pool = PhotoPool::new(dir.clone());
         let mut previous = String::new();
-        for _ in 0..50 {
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..200 {
             let next = pool.next("vi").unwrap();
-            assert_ne!(next, previous);
-            previous = next;
+            assert_ne!(next.url, previous);
+            let key = next.caption_key.expect("built-in pictures have a caption");
+            assert!(crate::i18n::t("vi", &key) != key, "{key} has Vietnamese text");
+            seen.insert(key);
+            previous = next.url;
         }
+        assert_eq!(seen.len(), 24, "19 shared pictures and 5 with Vietnamese words");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn health_sentences_are_dealt_like_a_shuffled_deck() {
+        let mut deck = FactDeck::default();
+        let dealt: Vec<String> = (0..FACTS * 5).map(|_| deck.next_key()).collect();
+        for round in dealt.chunks(FACTS as usize) {
+            let distinct: std::collections::HashSet<_> = round.iter().collect();
+            assert_eq!(distinct.len(), FACTS as usize, "all of them before any repeats");
+        }
+        assert!(dealt.windows(2).all(|pair| pair[0] != pair[1]), "never twice in a row");
+        assert!(dealt.iter().all(|key| crate::i18n::t("vi", key) != *key), "every sentence has Vietnamese text");
     }
 
     #[test]
     fn long_breaks_get_their_own_pictures_that_never_repeat_back_to_back() {
         let dir = std::env::temp_dir().join(format!("standup-long-{}", std::process::id()));
         let mut pool = PhotoPool::new(dir.clone());
-        let short: Vec<String> = BUILT_IN[1].iter().map(|b| format!("data:image/png;base64,{}", STANDARD.encode(b))).collect();
+        let short: Vec<String> = built_in_for("es").iter().map(|(_, b)| format!("data:image/png;base64,{}", STANDARD.encode(b))).collect();
         let mut previous = String::new();
         let mut seen = std::collections::HashSet::new();
         for _ in 0..60 {
-            let next = pool.next_long("es");
-            assert!(next.starts_with("data:image/png;base64,iVBORw0KGgo"), "a PNG file");
-            assert!(!short.contains(&next), "not one of the short-break pictures");
-            assert_ne!(next, previous);
-            seen.insert(next.clone());
-            previous = next;
+            let next = pool.next_long();
+            assert!(next.url.starts_with("data:image/png;base64,iVBORw0KGgo"), "a PNG file");
+            assert!(!short.contains(&next.url), "not one of the short-break pictures");
+            assert_ne!(next.url, previous);
+            assert!(crate::i18n::t("es", next.caption_key.as_deref().unwrap()).contains('|'), "a two-line Spanish caption");
+            seen.insert(next.url.clone());
+            previous = next.url;
         }
-        assert_eq!(seen.len(), LONG_PICTURES);
+        assert_eq!(seen.len(), LONG_PICTURES.len());
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -15,7 +15,10 @@ namespace StandUp
 
     sealed class TrayApp : ApplicationContext
     {
-        const int PresentingCheckTicks = 8;   // every 2 seconds
+        static readonly TimeSpan PresentingCheckEvery = TimeSpan.FromSeconds(2);
+        // The clock ticks 4 times a second while a break is on screen (the countdown, keeping it on top),
+        // and once a second the rest of the time, so StandUp wakes the computer as little as it can.
+        const int BreakTickMs = 250, WorkTickMs = 1000;
         static readonly TimeSpan PresentingEndDelay = TimeSpan.FromSeconds(10);   // ride out a slide show that is restarted
 
         [StructLayout(LayoutKind.Sequential)]
@@ -30,16 +33,18 @@ namespace StandUp
         readonly History _history = new History();
         readonly PhotoPool _photos = new PhotoPool();
         readonly Random _random = new Random();
+        readonly FactDeck _facts;
         readonly List<OverlayForm> _overlays = new List<OverlayForm>();
         readonly NotifyIcon _tray;
-        readonly ToolStripMenuItem _breakNow, _pauseItem, _resumeItem, _settingsItem, _historyItem, _exitItem;
-        // Pause choices for a game or a meeting, in minutes.
-        static readonly int[] PauseMinutes = { 5, 10, 15, 30, 60, 120 };
+        readonly ToolStripMenuItem _pauseItem, _customPauseItem, _resumeItem, _settingsItem, _historyItem, _exitItem;
+        // Pause choices for a game or a meeting, in minutes; "Custom..." takes any length.
+        static readonly int[] PauseMinutes = { 5, 10, 15, 30, 60 };
         readonly Timer _timer;
 
         InputGuard _guard;
         Bitmap _photo;
-        int _topmostCountdown, _presentingCountdown;
+        int _topmostCountdown;
+        DateTime _lastPresentingCheck;
         DateTime _lastPresentingSeen;
         bool _dialogOpen;
 
@@ -47,6 +52,7 @@ namespace StandUp
         {
             _settings = settings;
             _test = test;
+            _facts = new FactDeck(_random);
             _engine = new BreakEngine(BuildConfig());
             _engine.PhaseChanged += OnPhaseChanged;
             _engine.BreakStarted += isLong =>
@@ -63,18 +69,18 @@ namespace StandUp
             _engine.Snoozed += at => _history.RecordSnooze(at, _engine.CurrentSnoozeSeconds);
 
             var menu = new ContextMenuStrip();
-            _breakNow = new ToolStripMenuItem("", null, delegate { _engine.TakeBreakNow(DateTime.UtcNow); });
             _pauseItem = new ToolStripMenuItem();
             foreach (int minutes in PauseMinutes)
             {
                 int length = minutes;
                 _pauseItem.DropDownItems.Add(new ToolStripMenuItem("", null, delegate { PauseBreaks(length); }) { Tag = length });
             }
+            _customPauseItem = new ToolStripMenuItem("", null, delegate { PauseCustom(); });
+            _pauseItem.DropDownItems.Add(_customPauseItem);
             _resumeItem = new ToolStripMenuItem("", null, delegate { ResumeBreaks(); }) { Visible = false };
             _settingsItem = new ToolStripMenuItem("", null, delegate { OpenSettings(); });
             _historyItem = new ToolStripMenuItem("", null, delegate { OpenHistory(); });
             _exitItem = new ToolStripMenuItem("", null, delegate { TryExit(); });
-            menu.Items.Add(_breakNow);
             menu.Items.Add(_pauseItem);
             menu.Items.Add(_resumeItem);
             menu.Items.Add(_settingsItem);
@@ -99,7 +105,7 @@ namespace StandUp
 
             _engine.Start(DateTime.UtcNow);
 
-            _timer = new Timer { Interval = 250 };
+            _timer = new Timer { Interval = WorkTickMs };
             _timer.Tick += OnTick;
             _timer.Start();
 
@@ -124,15 +130,14 @@ namespace StandUp
         void ApplyLanguage()
         {
             L10n.Language = _settings.Language;
-            _breakNow.Text = L10n.T("tray.takeBreak");
             _pauseItem.Text = L10n.T("tray.pause");
             foreach (ToolStripItem choice in _pauseItem.DropDownItems)
             {
+                if (!(choice.Tag is int)) continue;
                 int minutes = (int)choice.Tag;
-                choice.Text = minutes < 60 ? L10n.T("tray.pauseMinutes", minutes)
-                    : minutes == 60 ? L10n.T("tray.pauseHour")
-                    : L10n.T("tray.pauseHours", minutes / 60);
+                choice.Text = minutes < 60 ? L10n.T("tray.pauseMinutes", minutes) : L10n.T("tray.pauseHour");
             }
+            _customPauseItem.Text = L10n.T("tray.pauseCustom");
             _resumeItem.Text = L10n.T("tray.resume");
             _settingsItem.Text = L10n.T("tray.settings");
             _historyItem.Text = L10n.T("tray.history");
@@ -155,6 +160,9 @@ namespace StandUp
                 foreach (OverlayForm overlay in _overlays) overlay.KeepOnTop();
             }
             RefreshTray();
+
+            int interval = _overlays.Count > 0 ? BreakTickMs : WorkTickMs;
+            if (_timer.Interval != interval) _timer.Interval = interval;
         }
 
         void CheckIdle(DateTime now)
@@ -173,8 +181,8 @@ namespace StandUp
         {
             // Always look just before a break would start, so one can't slip in between checks.
             bool breakIsDue = _engine.Phase == Phase.Working && now >= _engine.Deadline;
-            if (--_presentingCountdown > 0 && !breakIsDue) return;
-            _presentingCountdown = PresentingCheckTicks;
+            if (now - _lastPresentingCheck < PresentingCheckEvery && !breakIsDue) return;
+            _lastPresentingCheck = now;
 
             string reason = PresentingDetector.Detect();
             if (reason != null)
@@ -204,8 +212,9 @@ namespace StandUp
 
             // Long breaks get their own pictures of a dog exercising; short ones a funny picture.
             _photo = (_engine.IsLongBreak ? _photos.NextLong() : null) ?? _photos.Next();
+            string fact = _facts.NextKey();   // shuffled: all of them before any repeats
             foreach (Screen screen in Screen.AllScreens)
-                _overlays.Add(new OverlayForm(screen, _photo, _engine, Snooze, _random));
+                _overlays.Add(new OverlayForm(screen, _photo, fact, _engine, Snooze, _random));
             foreach (OverlayForm overlay in _overlays) overlay.Show();
 
             _guard = new InputGuard(delegate
@@ -280,7 +289,6 @@ namespace StandUp
                     break;
             }
 
-            _breakNow.Enabled = _engine.Phase == Phase.Working;
             // Pausing is for while you work; once paused, you can pick a new length or resume.
             _pauseItem.Enabled = _engine.Phase == Phase.Working || _engine.IsUserPaused;
             _resumeItem.Visible = _engine.IsUserPaused;
@@ -294,6 +302,28 @@ namespace StandUp
             if (_engine.PauseBreaks(TimeSpan.FromMinutes(minutes), DateTime.UtcNow))
                 Log.Write("paused for " + minutes + " min");
             RefreshTray();
+        }
+
+        /// <summary>"Custom...": asks how many minutes, then pauses for that long.</summary>
+        void PauseCustom()
+        {
+            if (_dialogOpen) return;
+            _dialogOpen = true;
+            try
+            {
+                using (var form = new PauseForm(_settings.CustomPauseMinutes))
+                {
+                    if (form.ShowDialog() != DialogResult.OK) return;
+                    // Remember the length, so it's filled in next time.
+                    _settings.CustomPauseMinutes = form.Minutes;
+                    _settings.Save();
+                    PauseBreaks(form.Minutes);
+                }
+            }
+            finally
+            {
+                _dialogOpen = false;
+            }
         }
 
         void ResumeBreaks()

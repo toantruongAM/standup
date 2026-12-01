@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use storage::{DayStats, History, PhotoPool, Settings};
+use storage::{DayStats, FactDeck, History, PhotoPool, Settings};
 use tauri::image::Image;
 use chrono::{Local, TimeZone};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -25,8 +25,9 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 const MIN_PASSCODE: usize = 4;
 const PRESENTING_END_DELAY_MS: i64 = 10_000;
-/// Pause choices for a game or a meeting, in minutes.
-const PAUSE_MINUTES: [i64; 6] = [5, 10, 15, 30, 60, 120];
+/// Pause choices for a game or a meeting, in minutes; "Custom..." takes any length.
+const PAUSE_MINUTES: [i64; 5] = [5, 10, 15, 30, 60];
+const MAX_PAUSE_MINUTES: i64 = 480;
 const START_SOUND: &[u8] = include_bytes!("../../../art/sounds/break-start.wav");
 const END_SOUND: &[u8] = include_bytes!("../../../art/sounds/break-end.wav");
 const LONG_START_SOUND: &[u8] = include_bytes!("../../../art/sounds/long-break-start.wav");
@@ -38,6 +39,8 @@ struct Core {
     settings_path: PathBuf,
     history: History,
     photos: PhotoPool,
+    /// The health sentences under the break picture, dealt shuffled.
+    facts: FactDeck,
     start_sound: PathBuf,
     end_sound: PathBuf,
     long_start_sound: PathBuf,
@@ -57,9 +60,9 @@ impl Core {
 type Shared = Arc<Mutex<Core>>;
 
 struct TrayItems {
-    take_break: MenuItem<Wry>,
     pause: Submenu<Wry>,
     pause_choices: Vec<MenuItem<Wry>>,
+    pause_custom: MenuItem<Wry>,
     resume: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     history: MenuItem<Wry>,
@@ -85,8 +88,12 @@ fn spawn_clock(app: AppHandle) {
         let mut was_locked = false;
         let mut count: u64 = 0;
         let mut last_status = String::new();
+        let mut last_lock_check: i64 = 0;
+        let mut fast = false;
         loop {
-            thread::sleep(Duration::from_millis(250));
+            // 4 ticks a second while a break is on screen (the countdown, keeping it in front),
+            // once a second the rest of the time, so StandUp wakes the Mac as little as it can.
+            thread::sleep(Duration::from_millis(if fast { 250 } else { 1000 }));
             count += 1;
             let shared = app.state::<Shared>();
             let now = now_ms();
@@ -95,7 +102,8 @@ fn spawn_clock(app: AppHandle) {
                 continue;
             }
 
-            if count % 4 == 0 {
+            if now - last_lock_check >= 900 {   // about once a second, allowing for tick jitter
+                last_lock_check = now;
                 let locked = platform::screen_is_locked();
                 if locked && !was_locked {
                     core.engine.lock(now);
@@ -135,6 +143,7 @@ fn spawn_clock(app: AppHandle) {
             let on_break = core.engine.phase == Phase::Break;
             let (overlays_up, overlay_count) = (core.overlays_up, core.overlay_count);
             let keep_active = on_break && count % 4 == 0;
+            fast = on_break;
 
             let lang = core.lang().to_string();
             let tooltip = tooltip_text(&core);
@@ -162,7 +171,6 @@ fn spawn_clock(app: AppHandle) {
             if line != last_status {
                 last_status = line;
                 let items = app.state::<TrayItems>();
-                let _ = items.take_break.set_enabled(working);
                 // Pausing is for while you work; once paused, you can pick a new length or resume.
                 let _ = items.pause.set_enabled(working || user_paused);
                 let _ = items.resume.set_enabled(user_paused);
@@ -203,22 +211,22 @@ fn clock_time(lang: &str, ms: i64) -> String {
     }
 }
 
-/// "5 minutes", "1 hour", "2 hours" in the menu's language.
+/// "5 minutes" or "1 hour" in the menu's language.
 fn pause_label(lang: &str, minutes: i64) -> String {
-    match minutes {
-        m if m < 60 => i18n::f(lang, "tray.pauseMinutes", &[&m.to_string()]),
-        60 => i18n::t(lang, "tray.pauseHour"),
-        m => i18n::f(lang, "tray.pauseHours", &[&(m / 60).to_string()]),
+    if minutes < 60 {
+        i18n::f(lang, "tray.pauseMinutes", &[&minutes.to_string()])
+    } else {
+        i18n::t(lang, "tray.pauseHour")
     }
 }
 
 fn apply_tray_language(app: &AppHandle, lang: &str) {
     let items = app.state::<TrayItems>();
-    let _ = items.take_break.set_text(i18n::t(lang, "tray.takeBreak"));
     let _ = items.pause.set_text(i18n::t(lang, "tray.pause"));
     for (item, minutes) in items.pause_choices.iter().zip(PAUSE_MINUTES) {
         let _ = item.set_text(pause_label(lang, minutes));
     }
+    let _ = items.pause_custom.set_text(i18n::t(lang, "tray.pauseCustom"));
     let _ = items.resume.set_text(i18n::t(lang, "tray.resume"));
     let _ = items.settings.set_text(i18n::t(lang, "tray.settings"));
     let _ = items.history.set_text(i18n::t(lang, "tray.history"));
@@ -331,14 +339,28 @@ fn lock_screen() {
 }
 
 #[tauri::command]
-fn next_photo(shared: State<'_, Shared>) -> Option<String> {
+fn next_photo(shared: State<'_, Shared>) -> Option<PhotoView> {
     let mut core = shared.lock().expect("core lock");
     let lang = core.lang().to_string();
     // Long breaks get their own pictures of a dog exercising; short ones a funny picture.
-    if core.engine.phase == Phase::Break && core.engine.is_long_break {
-        return Some(core.photos.next_long(&lang));
-    }
-    core.photos.next(&lang)
+    let picture = if core.engine.phase == Phase::Break && core.engine.is_long_break {
+        core.photos.next_long()
+    } else {
+        core.photos.next(&lang)?
+    };
+    // Built-in pictures have no caption in them: the page draws it, in the chosen language.
+    let caption = picture.caption_key.map(|key| i18n::t(&lang, &key));
+    // A short health sentence under the picture: all of them before any repeats.
+    let fact = i18n::t(&lang, &core.facts.next_key());
+    Some(PhotoView { url: picture.url, caption, fact })
+}
+
+#[derive(Serialize)]
+struct PhotoView {
+    url: String,
+    /// '|' splits it over two lines. None for your own pictures.
+    caption: Option<String>,
+    fact: String,
 }
 
 #[derive(Serialize)]
@@ -417,6 +439,29 @@ fn begin(app: &AppHandle) {
 fn apply_autostart(app: &AppHandle, enabled: bool) {
     let launcher = app.autolaunch();
     let _ = if enabled { launcher.enable() } else { launcher.disable() };
+}
+
+/// From the Custom pause window: pause breaks for that many minutes, then close it.
+#[tauri::command]
+fn pause_custom(window: WebviewWindow, shared: State<'_, Shared>, minutes: i64) -> Result<(), String> {
+    let mut core = shared.lock().expect("core lock");
+    if !(1..=MAX_PAUSE_MINUTES).contains(&minutes) {
+        return Err(i18n::t(core.lang(), "pause.invalid"));
+    }
+    core.engine.pause_breaks(minutes * 60_000, now_ms());
+    // Remember the length, so it's filled in next time.
+    core.settings.custom_pause_minutes = minutes;
+    let path = core.settings_path.clone();
+    let _ = core.settings.save(&path);
+    drop(core);
+    let _ = window.close();
+    Ok(())
+}
+
+/// The length to fill in on the Custom pause window: the one used last time.
+#[tauri::command]
+fn get_custom_pause(shared: State<'_, Shared>) -> i64 {
+    shared.lock().expect("core lock").settings.custom_pause_minutes
 }
 
 #[tauri::command]
@@ -621,6 +666,7 @@ fn build_core(app: &AppHandle) -> Result<Core, Box<dyn std::error::Error>> {
         engine: Engine::new(settings.engine_config()),
         history: History::load(dir.join("history.csv")),
         photos: PhotoPool::new(dir.join("photos")),
+        facts: FactDeck::default(),
         settings,
         settings_path,
         start_sound,
@@ -635,29 +681,27 @@ fn build_core(app: &AppHandle) -> Result<Core, Box<dyn std::error::Error>> {
 }
 
 fn build_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
-    let take_break = MenuItem::with_id(app, "break", i18n::t(lang, "tray.takeBreak"), true, None::<&str>)?;
     let pause_choices = PAUSE_MINUTES
         .iter()
         .map(|m| MenuItem::with_id(app, format!("pause-{m}"), pause_label(lang, *m), true, None::<&str>))
         .collect::<tauri::Result<Vec<_>>>()?;
-    let choice_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = pause_choices.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    let pause_custom = MenuItem::with_id(app, "pause-custom", i18n::t(lang, "tray.pauseCustom"), true, None::<&str>)?;
+    let mut choice_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = pause_choices.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    choice_refs.push(&pause_custom);
     let pause = Submenu::with_id_and_items(app, "pause", i18n::t(lang, "tray.pause"), true, &choice_refs)?;
     let resume = MenuItem::with_id(app, "resume", i18n::t(lang, "tray.resume"), false, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", i18n::t(lang, "tray.settings"), true, None::<&str>)?;
     let history = MenuItem::with_id(app, "history", i18n::t(lang, "tray.history"), true, None::<&str>)?;
     let exit = MenuItem::with_id(app, "exit", i18n::t(lang, "tray.exit"), true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&take_break, &pause, &resume, &settings, &history, &separator, &exit])?;
+    let menu = Menu::with_items(app, &[&pause, &resume, &settings, &history, &separator, &exit])?;
 
     TrayIconBuilder::with_id("standup")
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .icon_as_template(true)
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "break" => {
-                let shared = app.state::<Shared>();
-                shared.lock().expect("core lock").engine.take_break_now(now_ms());
-            }
+            "pause-custom" => open_dialog(app, "pause", "pause.html", "tray.pause", 360.0, 190.0, ""),
             "resume" => {
                 let shared = app.state::<Shared>();
                 shared.lock().expect("core lock").engine.resume_breaks(now_ms());
@@ -675,7 +719,7 @@ fn build_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
         })
         .build(app)?;
 
-    app.manage(TrayItems { take_break, pause, pause_choices, resume, settings, history, exit });
+    app.manage(TrayItems { pause, pause_choices, pause_custom, resume, settings, history, exit });
     Ok(())
 }
 
@@ -691,6 +735,8 @@ fn main() {
             next_photo,
             ui_strings,
             close_self,
+            pause_custom,
+            get_custom_pause,
             submit_passcode,
             set_passcode,
             get_settings,

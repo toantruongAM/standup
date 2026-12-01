@@ -251,6 +251,30 @@ namespace StandUp
         }
     }
 
+    /// <summary>Asks how many minutes to pause breaks for (the tray's Pause breaks > Custom...).</summary>
+    sealed class PauseForm : Form
+    {
+        public const int MaxMinutes = 480;
+        readonly NumericUpDown _minutes;
+
+        /// <param name="minutes">Shown to start with: the length used last time.</param>
+        public PauseForm(int minutes)
+        {
+            Ui.Dialog(this, L10n.T("tray.pause"));
+            TableLayoutPanel grid = Ui.Grid(2);
+            _minutes = Ui.Minutes(minutes, 1, MaxMinutes, 0);
+            grid.Controls.Add(Ui.Label(L10n.T("pause.prompt")));
+            grid.Controls.Add(_minutes);
+            Ui.Span(grid, Ui.Buttons(this, L10n.T("pause.start"), true));
+            Controls.Add(grid);
+            ((Button)AcceptButton).Click += delegate { DialogResult = DialogResult.OK; };
+            Shown += delegate { _minutes.Select(0, _minutes.Text.Length); _minutes.Focus(); };
+        }
+
+        /// <summary>The chosen length; reading it also takes in a number that was typed but not yet confirmed.</summary>
+        public int Minutes { get { return (int)_minutes.Value; } }
+    }
+
     sealed class SettingsForm : Form
     {
         readonly AppSettings _settings;

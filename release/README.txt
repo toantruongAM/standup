@@ -1,10 +1,11 @@
-StandUp 1.5
+StandUp 1.6
 ===========
 Sitting all day is bad for you. Every hour, StandUp freezes your screen for a
 1-minute walking break and shows you a funny picture (24 of them: babies,
 dogs, cats and friends). Every 3 hours of work, the break is a longer one
 (10 minutes), with its own pictures of a dog exercising and its own chimes.
-A soft chime plays when a break starts and when it ends.
+Each break also shows a short health fact about sitting and walking, and a
+soft chime plays when a break starts and when it ends.
 
 Needs Windows 10 or 11. Available in English, Español and Tiếng Việt.
 
@@ -40,8 +41,9 @@ WHEN THE CLOCK STOPS
 
 THE TRAY MENU (right-click the tray icon)
 Pause breaks        For a game or a meeting: no breaks for 5, 10, 15 or 30
-                    minutes, or 1 or 2 hours. The work clock waits and
-                    carries on afterwards. "Resume breaks now" ends it early.
+                    minutes, 1 hour, or a length you type in (Custom...,
+                    which remembers it). The work clock waits and carries
+                    on afterwards. "Resume breaks now" ends it early.
 Settings            Short and long break times, snooze lengths, your passcode
                     (needs your passcode)
 Advanced settings   Time away before the clock pauses, snoozes per break,

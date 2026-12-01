@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using StandUp;
 
 static class EngineTests
@@ -254,6 +255,17 @@ static class EngineTests
         e.Unlock(t);
         t = Run(e, t, 3000);
         Check("a long time locked counts as a long break", e.Phase == Phase.Break && !e.IsLongBreak);
+
+        // The health sentences under the picture are dealt like a shuffled deck.
+        var deck = new FactDeck(new Random(7));
+        var dealt = Enumerable.Range(0, FactDeck.Count * 5).Select(i => deck.NextKey()).ToList();
+        bool everyRoundHasAll = true, backToBack = false;
+        for (int round = 0; round < 5; round++)
+            everyRoundHasAll &= dealt.Skip(round * FactDeck.Count).Take(FactDeck.Count).Distinct().Count() == FactDeck.Count;
+        for (int i = 1; i < dealt.Count; i++) backToBack |= dealt[i] == dealt[i - 1];
+        Check("all 10 health sentences show before any repeats", everyRoundHasAll);
+        Check("the same health sentence never shows twice in a row", !backToBack);
+        Check("the order changes from round to round", !dealt.Take(FactDeck.Count).SequenceEqual(dealt.Skip(FactDeck.Count).Take(FactDeck.Count)));
 
         Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         return failures;

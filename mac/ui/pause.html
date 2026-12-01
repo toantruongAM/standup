@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>StandUp</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<!-- The menu bar's Pause breaks > Custom...: pause for any number of minutes. -->
+<form id="form">
+  <label class="row"><span data-i18n="pause.prompt"></span> <input id="minutes" type="number" min="1" max="480" step="1" autofocus></label>
+  <p id="error" class="error" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="cancel" data-i18n="common.cancel"></button>
+    <button type="submit" class="primary" data-i18n="pause.start"></button>
+  </div>
+</form>
+<script src="common.js"></script>
+<script src="pause.js"></script>
+</body>
+</html>

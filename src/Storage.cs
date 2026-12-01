@@ -44,6 +44,7 @@ namespace StandUp
         public decimal SnoozeMinutes = 2;
         public decimal LongSnoozeMinutes = 5;
         public decimal IdleMinutes = 5;
+        public int CustomPauseMinutes = 45;   // last length typed into Pause breaks > Custom...
         public string Language = "";
         public bool StartWithWindows = true;
         public string PasscodeSalt = "";
@@ -113,6 +114,11 @@ namespace StandUp
                     case "longEvery": settings.LongEveryMinutes = ParseMinutes(value, settings.LongEveryMinutes); break;
                     case "longBreak": settings.LongBreakMinutes = ParseMinutes(value, settings.LongBreakMinutes); break;
                     case "idle": settings.IdleMinutes = ParseMinutes(value, settings.IdleMinutes); break;
+                    case "customPause":
+                        int pause;
+                        if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out pause) && pause >= 1 && pause <= PauseForm.MaxMinutes)
+                            settings.CustomPauseMinutes = pause;
+                        break;
                     case "lang": settings.Language = value; break;
                     case "snoozes":
                         int snoozes;
@@ -146,6 +152,7 @@ namespace StandUp
                 "longEvery=" + LongEveryMinutes.ToString(CultureInfo.InvariantCulture),
                 "longBreak=" + LongBreakMinutes.ToString(CultureInfo.InvariantCulture),
                 "idle=" + IdleMinutes.ToString(CultureInfo.InvariantCulture),
+                "customPause=" + CustomPauseMinutes.ToString(CultureInfo.InvariantCulture),
                 "lang=" + Language,
                 "snoozes=" + MaxSnoozes.ToString(CultureInfo.InvariantCulture),
                 "autostart=" + (StartWithWindows ? "1" : "0"),
@@ -285,10 +292,11 @@ namespace StandUp
 
         static IEnumerable<string> BuiltInNames()
         {
-            // Built-in pictures have their captions in each language: photo.<language>.<name>.png
-            string prefix = ResourcePrefix + L10n.Language + ".";
+            // photo.shared.<name>.png for every language, plus photo.<language>.<name>.png for the
+            // few with words drawn in them. The caption is added when a picture is loaded.
+            string shared = ResourcePrefix + "shared.", own = ResourcePrefix + L10n.Language + ".";
             return Assembly.GetExecutingAssembly().GetManifestResourceNames()
-                .Where(n => n.StartsWith(prefix, StringComparison.Ordinal));
+                .Where(n => n.StartsWith(shared, StringComparison.Ordinal) || n.StartsWith(own, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -297,9 +305,8 @@ namespace StandUp
         /// </summary>
         public Bitmap NextLong()
         {
-            string prefix = LongPrefix + L10n.Language + ".";
             List<string> pool = Assembly.GetExecutingAssembly().GetManifestResourceNames()
-                .Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+                .Where(n => n.StartsWith(LongPrefix, StringComparison.Ordinal)).ToList();
             while (pool.Count > 0)
             {
                 List<string> choices = pool.Count > 1 ? pool.Where(p => p != _lastLong).ToList() : pool;
@@ -319,8 +326,7 @@ namespace StandUp
         {
             get
             {
-                string prefix = LongPrefix + L10n.Language + ".";
-                return Assembly.GetExecutingAssembly().GetManifestResourceNames().Count(n => n.StartsWith(prefix, StringComparison.Ordinal));
+                return Assembly.GetExecutingAssembly().GetManifestResourceNames().Count(n => n.StartsWith(LongPrefix, StringComparison.Ordinal));
             }
         }
 
@@ -385,7 +391,7 @@ namespace StandUp
                 {
                     using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
                     using (var source = new Bitmap(stream))
-                        return new Bitmap(source);
+                        return WithCaption(source, L10n.T(CaptionKey(name)));
                 }
                 return ReadFile(name);
             }
@@ -393,6 +399,58 @@ namespace StandUp
             {
                 return null;
             }
+        }
+
+        /// <summary>The caption for a built-in picture: photo.shared.cat01.png -> caption.cat01.</summary>
+        public static string CaptionKey(string resource)
+        {
+            string stem = Path.GetFileNameWithoutExtension(resource);
+            return "caption." + stem.Substring(stem.LastIndexOf('.') + 1);
+        }
+
+        static readonly Color CaptionInk = Color.FromArgb(43, 35, 32), CaptionPaper = Color.FromArgb(255, 253, 246);
+
+        /// <summary>
+        /// Adds the caption strip under a built-in picture (1200 x 740), in the language in use:
+        /// a dark rule, cream paper and hand-written text, one or two lines ('|' splits them).
+        /// </summary>
+        static Bitmap WithCaption(Bitmap picture, string caption)
+        {
+            int width = picture.Width, top = picture.Height, height = top + width * 160 / 1200;
+            var result = new Bitmap(width, height);
+            using (Graphics g = Graphics.FromImage(result))
+            {
+                g.DrawImage(picture, 0, 0, width, top);
+                using (var paper = new SolidBrush(CaptionPaper)) g.FillRectangle(paper, 0, top, width, height - top);
+                int rule = width * 8 / 1200;
+                using (var ink = new SolidBrush(CaptionInk))
+                {
+                    g.FillRectangle(ink, 0, top, width, rule);
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    string[] lines = caption.Split('|');
+                    float size = width * (lines.Length > 1 ? 50f : 64f) / 1200;
+                    float maxWidth = width * 1140f / 1200;
+                    string family = FontFamily.Families.Any(f => f.Name == "Segoe Print") ? "Segoe Print" : "Comic Sans MS";
+                    var centre = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    float band = (height - top - rule) / (float)lines.Length;
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        // Longer translations shrink to fit, as they did when captions were drawn into the pictures.
+                        float fit = size;
+                        Font font = new Font(family, fit, FontStyle.Bold, GraphicsUnit.Pixel);
+                        while (g.MeasureString(lines[i], font).Width > maxWidth && fit > 12)
+                        {
+                            font.Dispose();
+                            fit -= 1;
+                            font = new Font(family, fit, FontStyle.Bold, GraphicsUnit.Pixel);
+                        }
+                        var area = new RectangleF(0, top + rule + band * i, width, band);
+                        g.DrawString(lines[i], font, ink, area, centre);
+                        font.Dispose();
+                    }
+                }
+            }
+            return result;
         }
     }
 

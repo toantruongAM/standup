@@ -3,7 +3,7 @@
 # Usage: powershell -File art\chimes.ps1 (writes art\sounds\*.wav)
 param([string]$OutDir = (Join-Path (Split-Path $MyInvocation.MyCommand.Path) 'sounds'))
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-$rate = 44100
+$rate = 22050   # plenty for soft bells (the highest overtone is about 2.4 kHz), and half the size
 
 function Write-Chime([string]$path, [double[]]$notes, [double]$gap = 0.16, [double]$ring = 1.1) {
     $total = [int](($gap * ($notes.Count - 1) + $ring) * $rate)

@@ -229,12 +229,6 @@ impl Engine {
         true
     }
 
-    pub fn take_break_now(&mut self, now: i64) {
-        if self.phase == Phase::Working {
-            self.begin_break(now);
-        }
-    }
-
     /// Holds off breaks for a while (a game, a meeting). Both work clocks stand still, and carry on
     /// from where they stopped when the pause ends. Asking again while paused sets a new end time.
     /// Not possible during a break.
