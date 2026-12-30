@@ -222,7 +222,7 @@ static class DialogProbe
         var seen = new System.Collections.Generic.HashSet<string>();
         string previous = null;
         bool repeated = false;
-        for (int i = 0; i < 200; i++)
+        for (int i = 0; i < 400; i++)
         {
             using (var bmp = (Bitmap)Call(pool, "Next"))
             {
@@ -233,21 +233,8 @@ static class DialogProbe
                 seen.Add(name);
             }
         }
-        Check("all 24 pictures are in the pool (saw " + seen.Count + ")", seen.Count == 24);
+        Check("all 23 pictures are in the pool (saw " + seen.Count + ")", seen.Count == 23 && !seen.Contains("photo.dog05.png"));
         Check("the same picture never shows twice in a row", !repeated);
-
-        // Captions are drawn by the app now, in the language in use: save a few to look at.
-        MethodInfo loadPicture = T("PhotoPool").GetMethod("Load", Any);
-        foreach (string[] sample in new[] { new[] { "en", "photo.shared.cat01.png" }, new[] { "es", "photo.es.baby02.png" }, new[] { "vi", "photo.vi.babydog02.png" }, new[] { "vi", "long.jumping-jacks.png" } })
-        {
-            T("L10n").GetProperty("Language", Any).SetValue(null, sample[0]);
-            using (var picture = (Bitmap)loadPicture.Invoke(null, new object[] { sample[1] }))
-            {
-                Check("captioned " + sample[1] + " in " + sample[0] + " is 1200 x 900", picture != null && picture.Width == 1200 && picture.Height == 900);
-                if (picture != null) picture.Save(Path.Combine(outDir, "caption-" + sample[0] + "-" + sample[1].Replace("photo.", "") ), ImageFormat.Png);
-            }
-        }
-        T("L10n").GetProperty("Language", Any).SetValue(null, "en");
 
         // Long breaks: their own six pictures per language, none of them a short-break picture,
         // never the same twice in a row.
@@ -265,7 +252,7 @@ static class DialogProbe
         };
         var shortPrints = new System.Collections.Generic.HashSet<string>();
         object shortPool = New("PhotoPool");
-        for (int i = 0; i < 150; i++) using (var b = (Bitmap)Call(shortPool, "Next")) shortPrints.Add(fingerprint(b));
+        for (int i = 0; i < 400; i++) using (var b = (Bitmap)Call(shortPool, "Next")) shortPrints.Add(fingerprint(b));
         object longPool = New("PhotoPool");
         var longSeen = new System.Collections.Generic.HashSet<string>();
         string lastLong = null;
@@ -274,7 +261,7 @@ static class DialogProbe
         {
             using (var b = (Bitmap)Call(longPool, "NextLong"))
             {
-                allPictures &= b != null && b.Width == 1200 && b.Height == 900;
+                allPictures &= b != null && b.Width == 1200 && b.Height == 740;
                 overlapsShort |= shortPrints.Contains(fingerprint(b));
             }
             string name = (string)longPool.GetType().GetField("_lastLong", Any).GetValue(longPool);
@@ -283,26 +270,33 @@ static class DialogProbe
             longSeen.Add(name);
         }
         Check("long-break pictures are still pictures (" + longSeen.Count + " different seen)", allPictures && longSeen.Count == 6);
-        Check("no long-break picture is also a short-break picture", !overlapsShort && shortPrints.Count == 24);
+        Check("no long-break picture is also a short-break picture", !overlapsShort && shortPrints.Count == 23);
         Check("the same long-break picture never shows twice in a row", !longRepeated);
 
-        // Draw a long-break screen off-screen: its own picture, and the status line says input won't restart it.
-        object config = New("EngineConfig");
-        T("EngineConfig").GetField("WorkSeconds").SetValue(config, 10);
-        T("EngineConfig").GetField("LongEverySeconds").SetValue(config, 10);
-        object engine = New("BreakEngine", config);
-        DateTime t0 = DateTime.UtcNow;
-        Call(engine, "Start", t0);
-        for (int s = 1; s <= 12; s++) Call(engine, "Tick", t0.AddSeconds(s));
-        Check("a long break is under way", (bool)T("BreakEngine").GetProperty("IsLongBreak").GetValue(engine) && T("BreakEngine").GetProperty("Phase").GetValue(engine).ToString() == "Break");
-        var longPhoto = (Bitmap)Call(longPool, "NextLong");
+        // Draw a short-break and a long-break screen off-screen, countdown and all, to look at.
         Action noSnooze = delegate { };
-        var overlay = (Form)Activator.CreateInstance(T("OverlayForm"), Any, null, new object[] { Screen.PrimaryScreen, longPhoto, "fact.1", engine, noSnooze, new Random(1) }, null);
-        IntPtr handle = overlay.Handle;
-        using (var shot = new Bitmap(overlay.ClientSize.Width, overlay.ClientSize.Height))
+        foreach (bool longBreak in new[] { false, true })
         {
-            overlay.DrawToBitmap(shot, new Rectangle(Point.Empty, overlay.ClientSize));
-            shot.Save(Path.Combine(outDir, "long-break-screen.png"), ImageFormat.Png);
+            object config = New("EngineConfig");
+            T("EngineConfig").GetField("WorkSeconds").SetValue(config, 10);
+            T("EngineConfig").GetField("LongEverySeconds").SetValue(config, longBreak ? 10 : 10000);
+            object engine = New("BreakEngine", config);
+            DateTime t0 = DateTime.UtcNow.AddSeconds(-12);
+            Call(engine, "Start", t0);
+            for (int s = 1; s <= 12; s++) Call(engine, "Tick", t0.AddSeconds(s));
+            string kind = longBreak ? "long" : "short";
+            Check("a " + kind + " break is under way", (bool)T("BreakEngine").GetProperty("IsLongBreak").GetValue(engine) == longBreak && T("BreakEngine").GetProperty("Phase").GetValue(engine).ToString() == "Break");
+            using (var photo = (Bitmap)Call(longPool, longBreak ? "NextLong" : "Next"))
+            using (var overlay = (Form)Activator.CreateInstance(T("OverlayForm"), Any, null, new object[] { Screen.PrimaryScreen, photo, longBreak ? "fact.7" : "fact.1", engine, noSnooze, new Random(1) }, null))
+            {
+                IntPtr handle = overlay.Handle;
+                Call(overlay, "UpdateClock", DateTime.UtcNow);
+                using (var shot = new Bitmap(overlay.ClientSize.Width, overlay.ClientSize.Height))
+                {
+                    overlay.DrawToBitmap(shot, new Rectangle(Point.Empty, overlay.ClientSize));
+                    shot.Save(Path.Combine(outDir, kind + "-break-screen.png"), ImageFormat.Png);
+                }
+            }
         }
         // Health sentences under the picture: ten in every language, each short.
         foreach (string lang in new[] { "en", "es", "vi" })
@@ -313,8 +307,6 @@ static class DialogProbe
             Check("10 short health sentences in " + lang + " (longest " + facts.Max(f => f.Length) + " chars)", facts.All(f => !f.StartsWith("fact.") && f.Length <= 80) && facts.Distinct().Count() == 10);
         }
         T("L10n").GetProperty("Language", Any).SetValue(null, "en");
-        overlay.Dispose();
-        longPhoto.Dispose();
 
 
         // The right-click menu: actions only, no "Next break in" or "Breaks today" lines.

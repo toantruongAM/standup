@@ -4,7 +4,7 @@
 <style>html,body{margin:0;padding:0;overflow:hidden;background:#fff}svg{display:block}</style>
 <body>
 <script>
-// Each scene is drawn in code and captured to a PNG by art/render.ps1. Open with #1 to #24.
+// Each scene is drawn in code and captured to a PNG by art/render.ps1. Open with #1 to #23.
 const INK = '#2b2320', S = `stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"`;
 
 function eyes(kind, dx, y, r, lid) {
@@ -85,7 +85,6 @@ const scenes = [
   // 1. Dog fused to an office chair
   () => floor('#cfe3ee', '#b89b7a') +
     `<rect x="840" y="110" width="250" height="170" rx="8" fill="#fff" ${S}/>` + lines(['M870,240 L930,190 L975,220 L1055,140']) +
-    `<text x="965" y="100" text-anchor="middle" font-family="Segoe UI" font-weight="700" font-size="30" fill="${INK}" data-fit="240">${W.steps}</text>` +
     `<rect x="440" y="170" width="320" height="400" rx="46" fill="#4a5668" ${S}/>` +
     lines(['M440,190 L500,250 M500,170 L440,250 M470,175 L470,245'], 4, '#eee') + lines(['M756,195 L700,250 M700,172 L758,250 M730,175 L730,245'], 4, '#eee') +
     `<rect x="572" y="590" width="56" height="110" fill="#333" ${S}/><path d="M470,726 L730,726 M600,690 L470,726 M600,690 L730,726" stroke="${INK}" stroke-width="20" stroke-linecap="round"/><circle cx="470" cy="738" r="18" fill="#222"/><circle cx="730" cy="738" r="18" fill="#222"/>` +
@@ -115,14 +114,7 @@ const scenes = [
         `<path d="${d}" fill="none" stroke="${INK}" stroke-width="122" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#a65a2c" stroke-width="108" stroke-linecap="round"/>`;
     })() +
     at(1010, 390, 1.1, dogHead({ fur: '#a65a2c', ear: '#6e3817', muzzle: '#d6a073', eye: 'happy', mouth: 'tongue' }), 8),
-  // 5. Drill sergeant
-  () => `<rect width="1200" height="900" fill="#c9b98b"/>` +
-    Array.from({ length: 7 }, (_, i) => `<path d="M600,420 L${-200 + i * 267},-60 L${-90 + i * 267},-60 Z" fill="#b8a673"/>`).join('') +
-    `<path d="M240,760 C260,600 420,560 600,560 C780,560 940,600 960,760 Z" fill="#6d7a45" ${S}/><path d="M560,560 L600,650 L640,560 Z" fill="#fff" ${S}/><path d="M600,600 V760" stroke="${INK}" stroke-width="7"/>` +
-    at(600, 390, 1.6, dogHead({ fur: '#b98a58', ear: '#6e4c2c', eye: 'wide', mouth: 'bark' })) +
-    `<path d="M480,300 C500,180 700,180 720,300 Z" fill="#7b6a3c" ${S}/><path d="M340,306 Q600,240 860,306 Q600,352 340,306 Z" fill="#8d7a46" ${S}/><circle cx="600" cy="240" r="24" fill="#ffd166" ${S}/>` +
-    lines(['M300,500 L170,470', 'M300,570 L150,590', 'M900,500 L1030,470', 'M900,570 L1050,590'], 15),
-  // 6. Corgi walking away
+  // 5. Corgi walking away
   () => floor('#bde0fe', '#a7c957', 520) +
     `<path d="M480,900 L560,520 H640 L720,900 Z" fill="#eadfca"/>` +
     `<rect x="440" y="560" width="72" height="130" rx="26" fill="#e7933b" ${S}/><rect x="688" y="560" width="72" height="130" rx="26" fill="#e7933b" ${S}/>` +
@@ -131,22 +123,22 @@ const scenes = [
     `<path d="M600,436 V590" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><ellipse cx="600" cy="382" rx="40" ry="32" fill="#e7933b" ${S}/>` +
     lines(['M545,330 Q600,290 655,330', 'M520,300 Q600,240 680,300'], 8) +
     at(870, 220, 1, dogHead({ fur: '#e7933b', ear: '#c56f22', eye: 'happy', mouth: 'tongue', prick: true }), 14),
-  // 7. Judgmental baby
+  // 6. Judgmental baby
   () => floor('#f4d6ec', '#d9b3d4') +
     `<ellipse cx="600" cy="540" rx="150" ry="150" fill="${SKIN}" ${S}/>` + diaper(600, 620, 150, 100) +
     limb('M490,520 Q600,590 700,525', SKIN) + limb('M710,510 Q600,560 500,505', SKIN) +
     `<ellipse cx="530" cy="735" rx="60" ry="28" fill="${SKIN}" ${S}/><ellipse cx="670" cy="735" rx="60" ry="28" fill="${SKIN}" ${S}/>` +
     at(600, 270, 1.75, babyHead({ eye: 'judge', mouth: 'flat' })),
-  // 8. Baby manager
+  // 7. Baby manager
   () => floor('#dbe7f3', '#8d99ae') +
-    `<rect x="110" y="90" width="300" height="190" rx="8" fill="#fff" ${S}/>` + `<text x="260" y="146" text-anchor="middle" font-family="Segoe UI" font-weight="700" font-size="32" fill="${INK}" data-fit="280">${W.butt}</text>` + lines(['M150,180 H360', 'M150,250 L200,248 L260,252 L360,250'], 8, '#d13f4c') +
+    `<rect x="110" y="90" width="300" height="190" rx="8" fill="#fff" ${S}/>` + lines(['M150,180 H360', 'M150,250 L200,248 L260,252 L360,250'], 8, '#d13f4c') +
     `<path d="M410,740 C410,500 470,440 600,440 C730,440 790,500 790,740 Z" fill="#2f3b52" ${S}/><path d="M545,442 L600,560 L655,442 Z" fill="#fff" ${S}/><path d="M582,462 H618 L630,620 L600,660 L570,620 Z" fill="#e63946" ${S}/>` +
     `<rect x="720" y="430" width="230" height="290" rx="12" fill="#b5743a" ${S}/><rect x="745" y="465" width="180" height="235" fill="#fff" ${S}/><rect x="790" y="412" width="90" height="42" rx="8" fill="#ccc" ${S}/>` +
-    `<text x="835" y="530" text-anchor="middle" font-family="Segoe UI" font-weight="800" font-size="38" fill="#d13f4c">F</text><text x="848" y="584" text-anchor="middle" font-family="Segoe UI" font-weight="600" font-size="24" fill="${INK}" data-fit="136">${W.review1}</text><text x="848" y="620" text-anchor="middle" font-family="Segoe UI" font-weight="600" font-size="24" fill="${INK}" data-fit="136">${W.review2}</text>` +
+    lines(['M812,500 L850,538 M850,500 L812,538'], 9, '#d13f4c') + lines(['M800,582 H895', 'M800,614 H878'], 7, '#9aa0a6') +
     limb('M748,530 L738,640', '#2f3b52', 54) + `<circle cx="738" cy="668" r="34" fill="${SKIN}" ${S}/>` +
     at(600, 270, 1.5, babyHead({ eye: 'judge', mouth: 'smirk', hair: '#2b2320' })) +
     `<circle cx="534" cy="252" r="52" fill="none" ${S} stroke-width="9"/><circle cx="666" cy="252" r="52" fill="none" ${S} stroke-width="9"/><path d="M586,252 H614" ${S} stroke-width="9"/>`,
-  // 9. Baby lifting rattles
+  // 8. Baby lifting rattles
   () => floor('#ffcad4', '#6c757d') +
     `<rect x="170" y="186" width="860" height="26" rx="12" fill="#adb5bd" ${S}/>` +
     `<circle cx="160" cy="198" r="108" fill="#ffd166" ${S}/><circle cx="1040" cy="198" r="108" fill="#ef476f" ${S}/><circle cx="120" cy="160" r="12" fill="#fff"/><circle cx="185" cy="240" r="14" fill="#fff"/><circle cx="1010" cy="160" r="14" fill="#fff"/><circle cx="1075" cy="240" r="12" fill="#fff"/>` +
@@ -157,7 +149,7 @@ const scenes = [
     at(600, 340, 1.4, babyHead({ eye: 'wide', mouth: 'yell' })) +
     `<path d="M437,298 Q600,252 763,298" fill="none" stroke="#06d6a0" stroke-width="34"/>` +
     lines(['M455,420 q-14,28 0,38 q14,-10 0,-38 Z'], 5, '#4cc9f0'),
-  // 10. Speed-crawling baby
+  // 9. Speed-crawling baby
   () => floor('#caf0f8', '#ffb703', 560) +
     lines(['M40,340 H270', 'M20,440 H220', 'M60,540 H260', 'M90,240 H260'], 14, '#ffffff') +
     `<ellipse cx="170" cy="660" rx="72" ry="42" fill="#fff" ${S}/><ellipse cx="90" cy="690" rx="46" ry="28" fill="#fff" ${S}/>` +
@@ -167,7 +159,7 @@ const scenes = [
     limb('M520,570 L470,690', SKIN, 62) + limb('M720,570 L730,700', SKIN, 58) +
     at(860, 300, 1.45, babyHead({ eye: 'wide', mouth: 'smile' }), 8) +
     `<path d="M705,262 Q860,202 1020,288" fill="none" stroke="#e63946" stroke-width="34" stroke-linecap="round"/>`,
-  // 11. Baby rides dog
+  // 10. Baby rides dog
   () => floor('#fcd5a4', '#c58f55') +
     `<circle cx="1040" cy="130" r="72" fill="#ffd166"/>` +
     `<path d="M120,330 C70,250 90,200 60,170" fill="none" stroke="${INK}" stroke-width="36" stroke-linecap="round"/><path d="M120,330 C70,250 90,200 60,170" fill="none" stroke="#9c6a3a" stroke-width="22" stroke-linecap="round"/>` +
@@ -178,45 +170,42 @@ const scenes = [
     `<ellipse cx="480" cy="250" rx="100" ry="100" fill="${SKIN}" ${S}/>` + limb('M420,290 L350,380', SKIN, 44) +
     at(480, 165, 1, babyHead({ eye: 'happy', mouth: 'yell' })) +
     `<path d="M375,112 C410,20 550,20 585,112 Z" fill="#8a5a33" ${S}/><path d="M290,112 Q480,166 670,112 Q480,62 290,112 Z" fill="#a0693c" ${S}/>`,
-  // 12. Baby and dog hold a meeting at the door
+  // 11. Baby and dog hold a meeting at the door
   () => floor('#d8f3dc', '#b08968') +
     `<rect x="830" y="110" width="290" height="530" fill="#8ecae6" ${S}/><path d="M830,540 C920,480 1020,520 1120,470 V640 H830 Z" fill="#74c69d"/><circle cx="1040" cy="210" r="46" fill="#ffd166"/>` +
-    `<rect x="840" y="30" width="270" height="66" rx="8" fill="#2d6a4f" ${S}/><text x="975" y="80" text-anchor="middle" font-family="Segoe UI" font-weight="800" font-size="42" fill="#fff" data-fit="250">${W.outside}</text>` +
     `<ellipse cx="290" cy="560" rx="125" ry="125" fill="${SKIN}" ${S}/>` + diaper(290, 620, 122, 80) + `<ellipse cx="230" cy="725" rx="52" ry="24" fill="${SKIN}" ${S}/><ellipse cx="350" cy="725" rx="52" ry="24" fill="${SKIN}" ${S}/>` +
     limb('M380,520 L560,400', SKIN, 46) + limb('M560,400 L800,350', SKIN, 0) + limb('M180,540 L140,640', SKIN, 46) +
     at(290, 325, 1.4, babyHead({ eye: 'judge', mouth: 'flat' })) +
     `<path d="M560,720 C530,540 580,440 670,440 C760,440 800,540 770,720 Z" fill="#f2c078" ${S}/><ellipse cx="605" cy="730" rx="56" ry="24" fill="#f2c078" ${S}/><ellipse cx="735" cy="730" rx="56" ry="24" fill="#f2c078" ${S}/>` +
     at(670, 330, 1.25, dogHead({ fur: '#f2c078', ear: '#c98a4b', eye: 'judge', mouth: 'flat' })),
-  // 13. Cat asleep on the laptop keyboard
+  // 12. Cat asleep on the laptop keyboard
   () => floor('#e0e7ff', '#a98467', 600) +
     `<rect x="330" y="120" width="540" height="410" rx="22" fill="#2f3b52" ${S}/><rect x="362" y="152" width="476" height="346" rx="6" fill="#fff"/>` +
-    [['aaaaaaaaaaaaaaaaaaa', 230], ['jjjjjjjjkkkkkkkkk;;;', 290], ['zzzzzzzzzzzzzzzzzz', 350], ['ffffffffff////////', 410]].map(([t, y]) => `<text x="380" y="${y}" font-family="Consolas, monospace" font-size="38" fill="${INK}">${t}</text>`).join('') +
+    lines(['M385,215 H740', 'M385,270 H790', 'M385,325 H700', 'M385,380 H770'], 10, '#c3cad6') +
     `<path d="M300,520 H900 L980,628 H220 Z" fill="#c0c6cf" ${S}/>` +
     limb('M900,560 C1010,560 1050,470 1000,420', '#f4a259', 40) +
     `<ellipse cx="640" cy="555" rx="290" ry="92" fill="#f4a259" ${S}/>` + lines(['M560,480 Q575,520 560,560', 'M650,470 Q665,515 650,560', 'M740,478 Q755,520 740,562', 'M830,495 Q842,525 830,560'], 10, '#c56f22') +
     `<ellipse cx="430" cy="628" rx="54" ry="30" fill="#f4a259" ${S}/><ellipse cx="530" cy="636" rx="54" ry="30" fill="#f4a259" ${S}/>` +
     at(340, 470, 1, catHead({ fur: '#f4a259', stripes: '#c56f22', eye: 'slitjudge', mouth: 'flat' }), -10),
-  // 14. Cat about to push the mug off the desk
+  // 13. Cat about to push the mug off the desk
   () => `<rect width="1200" height="900" fill="#fde2e4"/><rect y="700" width="1200" height="200" fill="#9c6644"/>` +
     `<rect x="-20" y="470" width="790" height="44" fill="#b08968" ${S}/><rect x="680" y="514" width="44" height="200" fill="#b08968" ${S}/>` +
     limb('M330,440 C250,480 250,580 300,620', '#6d6875', 36) +
     `<ellipse cx="470" cy="370" rx="160" ry="120" fill="#6d6875" ${S}/><ellipse cx="400" cy="474" rx="46" ry="24" fill="#6d6875" ${S}/>` +
     limb('M590,360 Q680,330 740,380', '#6d6875', 44) +
     at(810, 400, 1, `<path d="M42,-10 C100,-10 100,60 42,60" fill="none" ${S} stroke-width="14"/><rect x="-55" y="-60" width="100" height="125" rx="14" fill="#fff" ${S}/>` +
-      `<text x="-5" y="10" text-anchor="middle" font-family="Segoe UI" font-weight="800" font-size="20" fill="#d13f4c" data-fit="88">${W.mug1}</text><text x="-5" y="36" text-anchor="middle" font-family="Segoe UI" font-weight="800" font-size="20" fill="#d13f4c" data-fit="88">${W.mug2}</text>` +
       lines(['M-30,-80 q-12,-24 0,-44', 'M5,-80 q-12,-24 0,-44'], 6, '#8d99ae'), 22) +
     lines(['M900,330 l40,-24', 'M915,390 l52,0', 'M900,450 l40,24'], 9) +
     at(430, 210, 1.05, catHead({ fur: '#6d6875', eye: 'slitjudge', mouth: 'flat' }), -6),
-  // 15. Cat in a box that says OFFICE
+  // 14. Cat in a box
   () => floor('#d0f4de', '#c9ada7', 640) +
     `<path d="M360,430 L410,392 H790 L840,430 Z" fill="#7f5539" ${S}/>` +
     at(600, 330, 1.4, catHead({ fur: '#f1f1ee', inner: '#f4a7b9', stripes: '#b8b8b0', eye: 'slitjudge', mouth: 'flat' })) +
     `<ellipse cx="520" cy="432" rx="48" ry="26" fill="#f1f1ee" ${S}/><ellipse cx="680" cy="432" rx="48" ry="26" fill="#f1f1ee" ${S}/>` +
     `<rect x="360" y="430" width="480" height="290" fill="#d4a373" ${S}/>` +
     `<path d="M360,430 L250,520 L300,560 L360,470 Z" fill="#e9c46a" ${S}/><path d="M840,430 L950,520 L900,560 L840,470 Z" fill="#e9c46a" ${S}/>` +
-    `<text x="600" y="600" text-anchor="middle" font-family="Segoe UI" font-weight="800" font-size="58" fill="#7f5539" data-fit="420">${W.office}</text>` +
     lines(['M420,640 H560', 'M640,660 H780'], 6, '#b07d4f'),
-  // 16. Cat doing the big stretch
+  // 15. Cat doing the big stretch
   () => floor('#fff1d0', '#e9d8a6', 640) +
     limb('M800,430 L790,690', '#a8a29e', 52) + limb('M850,420 L870,690', '#a8a29e', 52) +
     at(640, 470, 1, `<ellipse cx="0" cy="0" rx="270" ry="96" fill="#a8a29e" ${S}/>`, -18) +
@@ -224,7 +213,7 @@ const scenes = [
     limb('M870,360 C940,250 900,170 960,120', '#a8a29e', 34) +
     limb('M470,560 L250,660', '#a8a29e', 50) + limb('M500,590 L300,700', '#a8a29e', 50) +
     at(360, 500, .95, catHead({ fur: '#a8a29e', stripes: '#78716c', eye: 'happy', mouth: 'open' }), 12),
-  // 17. Cat napping in sunglasses
+  // 16. Cat napping in sunglasses
   () => floor('#ffe5ec', '#ffc2d1', 640) +
     `<circle cx="1060" cy="140" r="70" fill="#ffd166"/>` + lines(['M1060,30 V0', 'M950,140 H920', 'M980,60 L958,38', 'M1140,60 L1162,38'], 9, '#ffb703') +
     `<ellipse cx="600" cy="660" rx="380" ry="96" fill="#7b2cbf" ${S}/>` +
@@ -233,9 +222,8 @@ const scenes = [
     `<ellipse cx="560" cy="676" rx="60" ry="28" fill="#f4a259" ${S}/>` +
     at(420, 430, 1.2, catHead({ fur: '#f4a259', stripes: '#c56f22', eye: 'happy', mouth: 'w' }), -8) +
     at(420, 430, 1.2, `<rect x="-100" y="-46" width="84" height="56" rx="22" fill="${INK}"/><rect x="16" y="-46" width="84" height="56" rx="22" fill="${INK}"/><path d="M-20,-30 H20" ${S} stroke-width="8"/>` +
-      lines(['M-82,-34 l18,-0', 'M34,-34 l18,0'], 6, '#fff'), -8) +
-    `<text x="250" y="250" font-family="Segoe Print, Comic Sans MS" font-weight="700" font-size="64" fill="#7b2cbf">z z Z</text>`,
-  // 18. Baby and cat judge you together
+      lines(['M-82,-34 l18,-0', 'M34,-34 l18,0'], 6, '#fff'), -8),
+  // 17. Baby and cat judge you together
   () => floor('#e2ece9', '#bee1e6', 640) +
     `<ellipse cx="420" cy="570" rx="140" ry="140" fill="${SKIN}" ${S}/>` + diaper(420, 630, 140, 86) +
     `<ellipse cx="360" cy="735" rx="56" ry="26" fill="${SKIN}" ${S}/><ellipse cx="480" cy="735" rx="56" ry="26" fill="${SKIN}" ${S}/>` +
@@ -244,7 +232,7 @@ const scenes = [
     limb('M900,690 C1000,690 1040,600 990,560', '#4a4e69', 34) +
     `<ellipse cx="800" cy="600" rx="130" ry="130" fill="#4a4e69" ${S}/><ellipse cx="740" cy="722" rx="46" ry="22" fill="#4a4e69" ${S}/><ellipse cx="860" cy="722" rx="46" ry="22" fill="#4a4e69" ${S}/>` +
     at(800, 400, 1.05, catHead({ fur: '#4a4e69', eye: 'slitjudge', mouth: 'flat' })),
-  // 19. Baby coach with a whistle and a stopwatch
+  // 18. Baby coach with a whistle and a stopwatch
   () => floor('#caffbf', '#52b788', 600) + lines(['M0,690 H1200', 'M120,620 L40,900', 'M1080,620 L1160,900'], 10, '#fff') +
     limb('M540,690 L520,740', SKIN, 48) + limb('M660,690 L690,740', SKIN, 48) +
     `<path d="M440,700 C430,520 500,450 600,450 C700,450 770,520 760,700 Z" fill="#3a86ff" ${S}/>` + lines(['M600,470 V690'], 6, '#fff') +
@@ -254,7 +242,7 @@ const scenes = [
     at(600, 280, 1.5, babyHead({ eye: 'wide', mouth: 'flat' }) + `<path d="M-108,-46 Q0,-92 108,-46" fill="none" stroke="#e63946" stroke-width="26"/>`) +
     `<path d="M560,370 L630,382" stroke="#ffd166" stroke-width="22" stroke-linecap="round"/><circle cx="652" cy="392" r="24" fill="#ffd166" ${S}/>` +
     lines(['M700,370 l40,-20', 'M705,400 l46,0', 'M700,430 l40,20'], 7),
-  // 20. Baby's first steps, in tiny sneakers
+  // 19. Baby's first steps, in tiny sneakers
   () => floor('#fef9ef', '#ffd6a5', 640) +
     [[180, 720], [260, 690], [330, 726], [400, 694]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="22" ry="12" fill="#e5989b"/>`).join('') +
     limb('M555,560 L520,690', SKIN, 50) + limb('M650,560 L700,680', SKIN, 50) +
@@ -263,13 +251,13 @@ const scenes = [
     `<ellipse cx="600" cy="470" rx="130" ry="130" fill="${SKIN}" ${S}/>` + diaper(600, 520, 130, 80) +
     at(600, 250, 1.3, babyHead({ eye: 'wide', mouth: 'smile' }), -6) +
     lines(['M430,600 q-20,20 0,40', 'M780,600 q20,20 0,40', 'M360,250 l-30,-30', 'M840,250 l30,-30'], 7),
-  // 21. Dog with a tennis ball and puppy eyes
+  // 20. Dog with a tennis ball and puppy eyes
   () => floor('#e9f5db', '#b5c99a', 660) +
     lines(['M180,560 q-40,-40 0,-80', 'M120,600 q-50,-50 0,-110', 'M1020,560 q40,-40 0,-80', 'M1080,600 q50,-50 0,-110'], 10, '#90a955') +
     at(600, 360, 2.2, dogHead({ fur: '#f6f1e9', ear: '#c9a27e', muzzle: '#fffaf2', eye: 'wide', mouth: 'leash' })) +
     lines(['M455,236 Q500,200 545,226', 'M745,236 Q700,200 655,226'], 10) +
     `<circle cx="600" cy="520" r="74" fill="#d4e157" ${S}/><path d="M540,478 Q600,530 540,568 M660,478 Q600,530 660,568" fill="none" stroke="#fff" stroke-width="8"/>`,
-  // 22. Dog doing downward dog on a yoga mat
+  // 21. Dog doing downward dog on a yoga mat
   () => floor('#f1faee', '#a8dadc', 640) +
     `<rect x="140" y="680" width="920" height="30" rx="14" fill="#e76f51" ${S}/>` +
     limb('M790,440 L800,680', '#f2c078', 52) + limb('M840,430 L860,680', '#f2c078', 52) +
@@ -277,7 +265,7 @@ const scenes = [
     limb('M860,380 C900,300 920,270 960,230', '#f2c078', 30) +
     limb('M480,600 L290,672', '#f2c078', 46) + limb('M520,620 L340,680', '#f2c078', 46) +
     at(410, 520, .95, dogHead({ fur: '#f2c078', ear: '#c98a4b', eye: 'happy', mouth: 'tongue' }), -14),
-  // 23. Hamster running in its wheel
+  // 22. Hamster running in its wheel
   () => floor('#fff3b0', '#e09f3e', 720) +
     lines(['M600,400 L430,760', 'M600,400 L770,760'], 22) + lines(['M600,400 L430,760', 'M600,400 L770,760'], 10, '#adb5bd') +
     `<circle cx="600" cy="400" r="300" fill="#fffdf6" ${S} stroke-width="14"/><circle cx="600" cy="400" r="276" fill="none" stroke="#90e0ef" stroke-width="16"/>` +
@@ -288,7 +276,7 @@ const scenes = [
     at(720, 520, 1, `<circle cx="-42" cy="-58" r="22" fill="#f4a261" ${S}/><circle cx="34" cy="-62" r="22" fill="#f4a261" ${S}/><circle cx="0" cy="0" r="74" fill="#f4a261" ${S}/>` +
       `<ellipse cx="-34" cy="30" rx="34" ry="26" fill="#fde2c4"/><ellipse cx="40" cy="26" rx="30" ry="24" fill="#fde2c4"/>` + eyes('wide', 28, -14, 15, '#f4a261') + `<circle cx="8" cy="14" r="9" fill="#ef7f95"/>`) +
     lines(['M360,520 H250', 'M370,580 H230', 'M380,640 H270'], 9),
-  // 24. Penguin waddling in a scarf
+  // 23. Penguin waddling in a scarf
   () => floor('#caf0f8', '#ffffff', 620) +
     [[150, 120], [330, 220], [900, 90], [1080, 260], [240, 420], [980, 470]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="12" fill="#fff" ${S} stroke-width="4"/>`).join('') +
     `<ellipse cx="540" cy="718" rx="62" ry="24" fill="#f4a261" ${S}/><ellipse cx="672" cy="704" rx="62" ry="24" fill="#f4a261" ${S}/>` +
@@ -300,7 +288,7 @@ const scenes = [
 ];
 
 // Long breaks: their own pictures of a dog exercising, saved as PNGs by art/render-long.ps1.
-// Open with #L1-en. Each scene is a pose function; STILL picks its best moment (a frame of 0 to FRAMES-1).
+// Open with #L1. Each scene is a pose function; STILL picks its best moment (a frame of 0 to FRAMES-1).
 const FRAMES = 12;
 const FUR = '#e0a96d', EAR = '#9c6a3a', BELLY = '#f6e6cf';
 const wave = (f) => (1 - Math.cos(2 * Math.PI * f / FRAMES)) / 2;   // 0 -> 1 -> 0 over the loop
@@ -393,21 +381,9 @@ const STILL = [6, 6, 3, 3, 0, 0];
 
 function dogHeadAt(x, y, s, eye) { return at(x, y, s, dogHead({ fur: FUR, ear: EAR, eye, mouth: 'tongue' })); }
 
-// Words drawn inside a few of the pictures, per language. (Captions are in i18n/strings.json.)
-const WORDS = {
-  en: { steps: 'MY STEPS', butt: 'BUTT ACTIVITY', review1: 'needs to', review2: 'walk more', outside: 'OUTSIDE', mug1: "WORLD'S", mug2: 'BEST SITTER', office: 'OFFICE' },
-  es: { steps: 'MIS PASOS', butt: 'ACTIVIDAD DEL TRASERO', review1: 'necesita', review2: 'caminar más', outside: 'AFUERA', mug1: 'CAMPEÓN', mug2: 'DE LA SILLA', office: 'OFICINA' },
-  vi: { steps: 'SỐ BƯỚC CHÂN', butt: 'HOẠT ĐỘNG CỦA MÔNG', review1: 'cần đi bộ', review2: 'nhiều hơn', outside: 'RA NGOÀI', mug1: 'VUA', mug2: 'NGỒI LÌ', office: 'VĂN PHÒNG' }
-};
-
-
-
-// Open with #3 or #3-es (scene number, then language), or #L2 for long-break picture 2.
-// Pictures have no caption: the app draws it below, in the chosen language (i18n/strings.json,
-// caption.<name>). The language only matters for the few scenes with words in them.
-const [sceneText, langText, frameText] = location.hash.slice(1).split('-');
-const lang = WORDS[langText] ? langText : 'en';
-const W = WORDS[lang];
+// Open with #3 for short-break picture 3, or #L2 for long-break picture 2. Pictures have no words in
+// them, so every language shares them.
+const [sceneText, frameText] = location.hash.slice(1).split('-');
 let art;
 if (sceneText && sceneText[0] === 'L') {
   const n = Math.max(1, Math.min(longScenes.length, parseInt(sceneText.slice(1), 10) || 1));
@@ -418,11 +394,4 @@ if (sceneText && sceneText[0] === 'L') {
   art = scenes[n - 1]();
 }
 document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740">${art}</svg>`;
-
-// Longer translations shrink to fit their space.
-document.querySelectorAll('[data-fit]').forEach((el) => {
-  const max = Number(el.dataset.fit);
-  let size = Number(el.getAttribute('font-size'));
-  while (el.getComputedTextLength() > max && size > 8) el.setAttribute('font-size', --size);
-});
 </script>

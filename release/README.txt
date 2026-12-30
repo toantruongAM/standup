@@ -1,7 +1,7 @@
-StandUp 1.6
+StandUp 1.7
 ===========
 Sitting all day is bad for you. Every hour, StandUp freezes your screen for a
-1-minute walking break and shows you a funny picture (24 of them: babies,
+1-minute walking break and shows you a funny picture (23 of them: babies,
 dogs, cats and friends). Every 3 hours of work, the break is a longer one
 (10 minutes), with its own pictures of a dog exercising and its own chimes.
 Each break also shows a short health fact about sitting and walking, and a

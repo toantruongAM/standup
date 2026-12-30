@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
@@ -35,7 +35,7 @@ namespace StandUp
         readonly bool _primary;
         readonly Bitmap _photo;
         readonly Action _snooze;
-        readonly Font _headFont, _timerFont, _hintFont, _snoozeFont, _factFont;
+        readonly Font _timerFont, _hintFont, _snoozeFont, _factFont;
         readonly string _factKey;
         readonly double _snoozePlace;
 
@@ -68,10 +68,9 @@ namespace StandUp
 
             float h = _screenBounds.Height;
             float timerSize = _primary ? h * 0.115f : h * 0.24f;
-            _headFont = new Font("Segoe UI Semibold", h * 0.05f, GraphicsUnit.Pixel);
             _timerFont = new Font("Segoe UI Semibold", timerSize, GraphicsUnit.Pixel);
-            _hintFont = new Font("Segoe UI", Math.Max(13f, h * 0.0175f), GraphicsUnit.Pixel);
-            _factFont = new Font("Segoe UI", Math.Max(15f, h * 0.023f), GraphicsUnit.Pixel);
+            _hintFont = new Font("Segoe UI", Math.Max(11f, h * 0.0135f), GraphicsUnit.Pixel);
+            _factFont = new Font("Segoe UI", Math.Max(16f, h * 0.026f), GraphicsUnit.Pixel);
             _snoozeFont = new Font("Segoe UI", Math.Max(12f, h * 0.013f), GraphicsUnit.Pixel);
         }
 
@@ -129,18 +128,17 @@ namespace StandUp
 
             if (!_primary)
             {
-                DrawText(g, _timerText, _timerFont, Accent, 0, h * 0.28f, w, h * 0.34f);
-                DrawText(g, L10n.T("overlay.secondary"), _headFont, Foreground, 0, h * 0.62f, w, h * 0.1f);
-                DrawStatus(g, w, h * 0.74f, h * 0.05f);
+                DrawText(g, _timerText, _timerFont, Accent, 0, h * 0.33f, w, h * 0.34f);
+                DrawStatus(g, w, h * 0.69f, h * 0.03f);
                 return;
             }
 
-            DrawText(g, L10n.T(_engine.IsLongBreak ? "overlay.headlineLong" : "overlay.headline"), _headFont, Foreground, 0, h * 0.025f, w, h * 0.09f);
+            // Only what's needed: the picture, one health sentence, the countdown and two small hints.
             DrawPhoto(g, w, h);
-            DrawText(g, L10n.T(_factKey), _factFont, Foreground, w * 0.1f, h * 0.69f, w * 0.8f, h * 0.05f);
-            DrawText(g, _timerText, _timerFont, Accent, 0, h * 0.745f, w, h * 0.135f);
-            DrawStatus(g, w, h * 0.88f, h * 0.04f);
-            DrawText(g, L10n.T("overlay.hintWindows"), _hintFont, Muted, 0, h * 0.92f, w, h * 0.035f);
+            DrawText(g, L10n.T(_factKey), _factFont, Foreground, w * 0.1f, h * 0.695f, w * 0.8f, h * 0.055f);
+            DrawText(g, _timerText, _timerFont, Accent, 0, h * 0.75f, w, h * 0.135f);
+            DrawStatus(g, w, h * 0.893f, h * 0.028f);
+            DrawText(g, L10n.T("overlay.hintWindows"), _hintFont, Muted, 0, h * 0.923f, w, h * 0.028f);
             if (_canSnooze) DrawSnooze(g, w, h);
         }
 
@@ -156,7 +154,7 @@ namespace StandUp
         {
             if (_photo == null) return;
 
-            int boxTop = (int)(h * 0.12f), boxHeight = (int)(h * 0.56f), boxWidth = (int)(w * 0.8f);
+            int boxTop = (int)(h * 0.045f), boxHeight = (int)(h * 0.635f), boxWidth = (int)(w * 0.8f);
             double scale = Math.Min((double)boxWidth / _photo.Width, (double)boxHeight / _photo.Height);
             int photoW = (int)(_photo.Width * scale), photoH = (int)(_photo.Height * scale);
 
@@ -210,7 +208,6 @@ namespace StandUp
             if (disposing)
             {
                 if (_scaled != null) _scaled.Dispose();
-                _headFont.Dispose();
                 _timerFont.Dispose();
                 _hintFont.Dispose();
                 _snoozeFont.Dispose();

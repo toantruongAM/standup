@@ -343,23 +343,19 @@ fn next_photo(shared: State<'_, Shared>) -> Option<PhotoView> {
     let mut core = shared.lock().expect("core lock");
     let lang = core.lang().to_string();
     // Long breaks get their own pictures of a dog exercising; short ones a funny picture.
-    let picture = if core.engine.phase == Phase::Break && core.engine.is_long_break {
+    let url = if core.engine.phase == Phase::Break && core.engine.is_long_break {
         core.photos.next_long()
     } else {
-        core.photos.next(&lang)?
+        core.photos.next()?
     };
-    // Built-in pictures have no caption in them: the page draws it, in the chosen language.
-    let caption = picture.caption_key.map(|key| i18n::t(&lang, &key));
     // A short health sentence under the picture: all of them before any repeats.
     let fact = i18n::t(&lang, &core.facts.next_key());
-    Some(PhotoView { url: picture.url, caption, fact })
+    Some(PhotoView { url, fact })
 }
 
 #[derive(Serialize)]
 struct PhotoView {
     url: String,
-    /// '|' splits it over two lines. None for your own pictures.
-    caption: Option<String>,
     fact: String,
 }
 
